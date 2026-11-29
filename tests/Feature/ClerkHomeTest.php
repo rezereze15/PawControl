@@ -31,7 +31,7 @@ class ClerkHomeTest extends TestCase
         Http::fake(['*' => Http::response(['signedURL' => '/object/sign/payment-proofs/x.png?token=abc'])]);
 
         // Fixed clock: mid-morning, mid-month.
-        $this->travelTo('2026-11-15 09:00:00');
+        $this->travelTo('2026-11-15 01:00:00'); // 9:00 AM at the clinic (Manila)
     }
 
     public function test_clerk_home_shows_live_numbers_and_today_tomorrow_lists(): void

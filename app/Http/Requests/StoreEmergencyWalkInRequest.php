@@ -8,14 +8,26 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 /**
- * Clerk-only: register an emergency walk-in pet and its visit, for either an existing
- * pet owner account (owner_type = existing) or an owner without an account (walk_in).
+ * Clerk-only: register an emergency visit for either an existing pet owner account
+ * (owner_type = existing; one of its pets or a new one) or an owner without an account
+ * (owner_type = walk_in; always a new pet).
  */
 class StoreEmergencyWalkInRequest extends FormRequest
 {
     public const OWNER_EXISTING = 'existing';
 
     public const OWNER_WALK_IN = 'walk_in';
+
+    public const PET_EXISTING = 'existing';
+
+    public const PET_NEW = 'new';
+
+    /** The visit is for a pet already registered under the selected owner. */
+    public function usesExistingPet(): bool
+    {
+        return $this->input('owner_type') === self::OWNER_EXISTING
+            && $this->input('pet_type') === self::PET_EXISTING;
+    }
 
     public function authorize(): bool
     {
@@ -37,14 +49,29 @@ class StoreEmergencyWalkInRequest extends FormRequest
 
     public function rules(): array
     {
+        // A registered pet keeps its own details: anything sent for them is dropped.
+        $skipIfExistingPet = Rule::excludeIf($this->usesExistingPet());
+
         return [
+            'pet_type' => [
+                Rule::excludeIf($this->input('owner_type') !== self::OWNER_EXISTING),
+                'required',
+                Rule::in([self::PET_EXISTING, self::PET_NEW]),
+            ],
+            'pet_id' => [
+                Rule::excludeIf(! $this->usesExistingPet()),
+                'bail', 'required', 'integer',
+                // Only a pet of the selected owner.
+                Rule::exists('pets', 'petID')->where('petOwnerID', (int) $this->input('owner_id')),
+            ],
+
             // Same pet fields and limits as the pet owner's "Add Pet" form (StorePetRequest).
-            'petName' => ['required', 'string', 'max:50'],
-            'species' => ['required', Rule::in(['Dog', 'Cat'])],
-            'breed' => ['required', 'string', 'max:50'],
-            'sex' => ['nullable', Rule::in(['Male', 'Female'])],
-            'age' => ['nullable', 'integer', 'min:0', 'max:40'],
-            'weight' => ['nullable', 'numeric', 'min:0', 'max:999999.99'],
+            'petName' => [$skipIfExistingPet, 'required', 'string', 'max:50'],
+            'species' => [$skipIfExistingPet, 'required', Rule::in(['Dog', 'Cat'])],
+            'breed' => [$skipIfExistingPet, 'required', 'string', 'max:50'],
+            'sex' => [$skipIfExistingPet, 'nullable', Rule::in(['Male', 'Female'])],
+            'age' => [$skipIfExistingPet, 'nullable', 'integer', 'min:0', 'max:40'],
+            'weight' => [$skipIfExistingPet, 'nullable', 'numeric', 'min:0', 'max:999999.99'],
             'notes' => ['required', 'string', 'max:1000'],
 
             'owner_type' => ['required', Rule::in([self::OWNER_EXISTING, self::OWNER_WALK_IN])],
@@ -75,7 +102,10 @@ class StoreEmergencyWalkInRequest extends FormRequest
         return [
             'petName.required' => "The pet's name is required.",
             'notes.required' => 'Describe the emergency or symptoms so the veterinarian can prepare.',
-            'owner_id.required' => 'Search for and select the pet owner, or choose "No account".',
+            'pet_type.required' => "Select one of the owner's pets or add a new pet.",
+            'pet_id.required' => "Select one of the owner's pets or add a new pet.",
+            'pet_id.exists' => 'Select a pet registered under this owner.',
+            'owner_id.required' => 'Search for and select the pet owner.',
             'owner_id.exists' => 'Select an active pet owner account.',
             'walk_in_owner_name.required' => "The owner's name is required.",
             'walk_in_owner_phone.required' => "The owner's contact number is required.",

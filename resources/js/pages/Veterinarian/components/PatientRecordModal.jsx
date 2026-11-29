@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { formatPetAge } from "../../shared/dashboard/petAge";
 import { PetAvatar } from "../../shared/dashboard/PetAvatar";
-import { LockIcon, RecordStatusBadge, currentRecord, isLocked, isTakenByOtherVet, nextVisit, selectLabel } from "../../shared/dashboard/recordStatus";
+import { LockIcon, RecordStatusBadge, currentRecord, isLocked, isTakenByOtherVet, isWaitingEmergency, nextVisit, selectLabel } from "../../shared/dashboard/recordStatus";
 
 export function formatDate(iso, options = { month: "long", day: "numeric", year: "numeric" }) {
     const date = new Date(iso);
@@ -121,6 +121,8 @@ function initiallyOpen(visits, focusId, forPetOwner) {
     const open = new Set();
     const first = visits.find((v) => v.id === focusId) ?? currentRecord(visits) ?? visits[0];
     if (first) open.add(first.id);
+    // Never folded away behind the pet's other records: the vet needs its Select button.
+    if (!forPetOwner) visits.filter(isWaitingEmergency).forEach((v) => open.add(v.id));
     if (forPetOwner) {
         const lastDone = visits.find((v) => v.recordStatus === "Completed");
         if (lastDone) open.add(lastDone.id);

@@ -7,7 +7,21 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Service extends Model
 {
+    /** The emergency fee: added to bills automatically, never picked by the vet. */
+    public const EMERGENCY_FEE = 'Emergency Response';
+
     protected $fillable = ['name', 'description', 'price', 'is_active'];
+
+    /** The service holding the emergency fee's price, if the clinic has it. */
+    public static function emergencyFee(): ?self
+    {
+        return self::query()->whereRaw('LOWER(name) = ?', [mb_strtolower(self::EMERGENCY_FEE)])->first();
+    }
+
+    public static function isEmergencyFee(?string $name): bool
+    {
+        return mb_strtolower(trim((string) $name)) === mb_strtolower(self::EMERGENCY_FEE);
+    }
 
     /** @return array<string, string> */
     protected function casts(): array

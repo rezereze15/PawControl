@@ -160,6 +160,15 @@ class MedicalRecord extends Model
         return $this->status === self::STATUS_UPCOMING;
     }
 
+    /**
+     * The bill gets the emergency fee automatically: an emergency walk-in, or a booking of the
+     * emergency service itself (vets can't tick it, so it would otherwise go uncharged).
+     */
+    public function chargesEmergencyFee(): bool
+    {
+        return $this->service_type === Appointment::EMERGENCY_SERVICE || Service::isEmergencyFee($this->service_type);
+    }
+
     /** Completed records are locked: read-only for everyone. */
     public function isCompleted(): bool
     {

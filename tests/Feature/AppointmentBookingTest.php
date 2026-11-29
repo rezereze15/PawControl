@@ -339,4 +339,35 @@ class AppointmentBookingTest extends TestCase
             'proof_of_down_payment' => UploadedFile::fake()->createWithContent('receipt.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==')),
         ];
     }
+
+    public function test_an_appointment_cannot_be_accepted_with_remarks(): void
+    {
+        $appointment = $this->makeAppointment(['status' => 'Pending']);
+        $clerk = User::factory()->create(['role' => 'clerk', 'status' => 'Active']);
+        $this->actingAs($clerk);
+
+        $this->post(route('appointments.accept', $appointment), ['rejection_reason' => 'Payment was not received'])
+            ->assertSessionHasErrors('rejection_reason');
+        $appointment->refresh();
+        $this->assertSame('Pending', $appointment->status);
+        $this->assertNull($appointment->reviewed_by);
+        $this->assertNull($appointment->medicalRecord);
+
+        // Nothing (or only spaces) in Remarks: accepted, and none are stored.
+        $this->post(route('appointments.accept', $appointment), ['rejection_reason' => '   '])->assertSessionHasNoErrors();
+        $appointment->refresh();
+        $this->assertSame('Confirmed', $appointment->status);
+        $this->assertNull($appointment->rejection_reason);
+    }
+
+    public function test_an_appointment_cannot_be_rejected_without_remarks(): void
+    {
+        $appointment = $this->makeAppointment(['status' => 'Pending']);
+        $this->actingAs(User::factory()->create(['role' => 'clerk', 'status' => 'Active']));
+
+        foreach ([[], ['rejection_reason' => null], ['rejection_reason' => '   '], ['rejection_reason' => 'no']] as $payload) {
+            $this->post(route('appointments.reject', $appointment), $payload)->assertSessionHasErrors('rejection_reason');
+        }
+        $this->assertSame('Pending', $appointment->fresh()->status);
+    }
 }

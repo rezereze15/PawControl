@@ -10,11 +10,13 @@ const peso = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP"
 
 /** Status line for a card in "Today's Operation". */
 function operationStatus(appointment) {
-    if (appointment.isEmergency) return { label: "Emergency walk-in", tone: "text-red-600" };
     if (appointment.status === "Pending") return { label: "Pending approval", tone: "text-amber-500" };
     // Medical record status set by the vet ("Select" → Ongoing, then Completed).
     if (appointment.visitStatus === "Completed") return { label: "Completed", tone: "text-violet-600" };
     if (appointment.visitStatus === "Ongoing") return { label: "On Going · with the vet", tone: "text-green-500" };
+    if (appointment.isEmergency) return appointment.visitStatus === "Selected"
+        ? { label: "Emergency · Selected by the vet", tone: "text-sky-600" }
+        : { label: "Emergency walk-in", tone: "text-red-600" };
     if (appointment.visitStatus === "Selected") return { label: `Selected by the vet · ${appointment.time}`, tone: "text-sky-600" };
     return { label: `Up Next · ${appointment.time}`, tone: "text-orange-400" };
 }

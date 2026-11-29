@@ -67,7 +67,9 @@ class Billing extends Model
      * (also enforced by the unique index on medical_record_id).
      *
      * Lines: each service given at the price saved on the record; if the vet added none,
-     * the booked service at its price in the Services module. Then each supply used.
+     * the booked service at its price in the Services module. An emergency always
+     * gets the emergency fee, once, even if an older record also lists that service. Then
+     * each supply used.
      */
     public static function forCompletedRecord(MedicalRecord $record, int $veterinarianId): self
     {
@@ -87,14 +89,18 @@ class Billing extends Model
                 'unit_price' => $service->pivot->price,
             ]);
 
-        if ($items->isEmpty() && $record->service_type) {
-            $booked = Service::query()
+        $automatic = null;
+        if ($record->chargesEmergencyFee()) {
+            $listed = $items->contains(fn (array $item) => Service::isEmergencyFee($item['description']));
+            $automatic = $listed ? null : Service::emergencyFee();
+        } elseif ($items->isEmpty() && $record->service_type) {
+            $automatic = Service::query()
                 ->whereRaw('LOWER(name) = ?', [mb_strtolower($record->service_type)])
                 ->first(['name', 'price']);
+        }
 
-            if ($booked) {
-                $items->push(['description' => $booked->name, 'quantity' => 1, 'unit_price' => $booked->price]);
-            }
+        if ($automatic) {
+            $items->prepend(['description' => $automatic->name, 'quantity' => 1, 'unit_price' => $automatic->price]);
         }
 
         $supplies = $record->supplies()->orderBy('name')->get()

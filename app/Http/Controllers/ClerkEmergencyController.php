@@ -9,6 +9,7 @@ use App\Models\Pet;
 use App\Models\Role;
 use App\Models\User;
 use App\Support\RegistrationRules;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -16,7 +17,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Clerk-only emergency walk-ins. The pet and its visit go into the same pets / appointments
+ * Clerk-only emergency walk-ins, for a registered owner (one of their pets, or a new one) or
+ * an owner without an account (a new pet). Everything goes into the same pets / appointments
  * tables as online bookings, already Confirmed, so the veterinarians see them straight away
  * in their usual queue. The only differences: is_emergency = true, created_by = the clerk,
  * and (for owners without an account) no linked user.
@@ -36,9 +38,7 @@ class ClerkEmergencyController extends Controller
 
         $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], mb_strtolower($search)).'%';
 
-        $owners = User::query()
-            ->where('status', User::STATUS_ACTIVE)
-            ->whereIn('roleID', Role::query()->where('roleName', Role::CUSTOMER)->select('roleID'))
+        $owners = $this->activeOwners()
             ->where(fn ($query) => $query
                 ->whereRaw('LOWER(name) LIKE ?', [$like])
                 ->orWhereRaw('LOWER(email) LIKE ?', [$like])
@@ -59,6 +59,28 @@ class ClerkEmergencyController extends Controller
         return response()->json(['owners' => $owners]);
     }
 
+    /** Every pet registered under an owner's account, for the pet picker. */
+    public function pets(int $owner): JsonResponse
+    {
+        $pets = $this->activeOwners()->findOrFail($owner)
+            ->pets()
+            ->orderBy('petName')
+            ->orderBy('petID')
+            ->get()
+            ->map(fn (Pet $pet) => [
+                'id' => $pet->petID,
+                'name' => $pet->petName,
+                'species' => $pet->species,
+                'breed' => $pet->breed,
+                'sex' => $pet->sex,
+                'age' => $pet->age,
+                'dateOfBirth' => $pet->dateOfBirth?->toDateString(),
+                'photo' => $pet->photoUrl(),
+            ]);
+
+        return response()->json(['pets' => $pets]);
+    }
+
     public function store(StoreEmergencyWalkInRequest $request): RedirectResponse
     {
         $validated = $request->validated();
@@ -69,8 +91,9 @@ class ClerkEmergencyController extends Controller
         $ownerName = $owner?->name ?? $validated['walk_in_owner_name'];
         $name = RegistrationRules::splitName($ownerName);
 
-        $appointment = DB::transaction(function () use ($validated, $owner, $ownerName, $name, $clerkId) {
-            $pet = Pet::create([
+        $appointment = DB::transaction(function () use ($request, $validated, $owner, $ownerName, $name, $clerkId) {
+            // A registered pet is used as it is; otherwise the new pet's profile is created.
+            $pet = $request->usesExistingPet() ? Pet::query()->findOrFail($validated['pet_id']) : Pet::create([
                 'petName' => $validated['petName'],
                 'species' => $validated['species'],
                 'breed' => $validated['breed'],
@@ -91,7 +114,7 @@ class ClerkEmergencyController extends Controller
                 'pet_id' => $pet->petID,
                 'service_type' => Appointment::EMERGENCY_SERVICE,
                 'notes' => $validated['notes'],
-                'app_date_time' => $now,
+                'app_date_time' => Appointment::clinicNow(),
                 'reference_number' => $this->referenceNumber(),
                 // Confirmed immediately: no payment proof to review in an emergency.
                 'status' => Appointment::STATUS_CONFIRMED,
@@ -109,15 +132,27 @@ class ClerkEmergencyController extends Controller
         });
 
         return back()
-            ->with('success', "Emergency walk-in for {$validated['petName']} saved. It is now in the veterinarians' queue.")
+            ->with('success', "Emergency walk-in for {$appointment->pet->petName} saved. It is now in the veterinarians' queue.")
             ->with('referenceNumber', $appointment->reference_number);
+    }
+
+    /**
+     * Active pet owner accounts: the only ones an emergency visit can be attached to.
+     *
+     * @return Builder<User>
+     */
+    private function activeOwners(): Builder
+    {
+        return User::query()
+            ->where('status', User::STATUS_ACTIVE)
+            ->whereIn('roleID', Role::query()->where('roleName', Role::CUSTOMER)->select('roleID'));
     }
 
     /** "EMR-" + date + random suffix: never collides with the numeric online references. */
     private function referenceNumber(): string
     {
         do {
-            $reference = 'EMR-'.now()->format('ymd').'-'.Str::upper(Str::random(5));
+            $reference = 'EMR-'.Appointment::clinicNow()->format('ymd').'-'.Str::upper(Str::random(5));
         } while (Appointment::query()->where('reference_number', $reference)->exists());
 
         return $reference;

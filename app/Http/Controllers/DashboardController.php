@@ -26,6 +26,9 @@ use RuntimeException;
 
 class DashboardController extends Controller
 {
+    /** Clinic clock times are sent without an offset, so browsers show them exactly as saved. */
+    private const CLINIC_TIME = 'Y-m-d\TH:i:s';
+
     /** Relations a medical record needs for recordVisit(), loaded up front (no N+1 queries). */
     private const RECORD_RELATIONS = ['appointment', 'creator:id,name', 'veterinarian:id,name', 'services', 'supplies', 'files'];
 
@@ -121,14 +124,14 @@ class DashboardController extends Controller
             'photoUrl' => $this->petPhotoUrl($appointment->pet),
             'serviceType' => $appointment->service_type,
             'notes' => $appointment->notes,
-            'startsAt' => $appointment->app_date_time->toIso8601String(),
+            'startsAt' => $appointment->app_date_time->format(self::CLINIC_TIME),
             'status' => $appointment->status,
             'rejectionReason' => $appointment->rejection_reason,
             'proofUrl' => $appointment->proofUrl(),
             'proofIsPdf' => $appointment->proofIsPdf(),
         ];
 
-        $isUpcoming = fn (Appointment $appointment) => $appointment->app_date_time->greaterThanOrEqualTo(now())
+        $isUpcoming = fn (Appointment $appointment) => $appointment->app_date_time->greaterThanOrEqualTo(Appointment::clinicNow())
             && ! in_array($appointment->status, [Appointment::STATUS_REJECTED, Appointment::STATUS_CANCELLED], true);
 
         $incoming = $appointments->first($isUpcoming);
@@ -170,7 +173,7 @@ class DashboardController extends Controller
     {
         $appointments = Appointment::query()
             ->with(['pet', 'user', 'reviewer:id,name', 'creator:id,name', 'medicalRecord:id,appointment_id,status'])
-            ->where('app_date_time', '>=', now()->startOfDay())
+            ->where('app_date_time', '>=', Appointment::clinicNow()->startOfDay())
             ->where('status', '!=', Appointment::STATUS_CANCELLED)
             ->orderBy('app_date_time')
             ->get()
@@ -190,10 +193,10 @@ class DashboardController extends Controller
                 'photo' => $this->petPhotoUrl($appointment->pet),
                 // Server-side day/time checks so "today"/"tomorrow" match the app clock.
                 'day' => $appointment->app_date_time->toDateString(),
-                'hasStarted' => $appointment->app_date_time->lessThanOrEqualTo(now()),
+                'hasStarted' => $appointment->app_date_time->lessThanOrEqualTo(Appointment::clinicNow()),
                 'date' => $appointment->app_date_time->format('M j, Y'),
                 'time' => $appointment->app_date_time->format('g:i A'),
-                'startsAt' => $appointment->app_date_time->toIso8601String(),
+                'startsAt' => $appointment->app_date_time->format(self::CLINIC_TIME),
                 'type' => $appointment->service_type ?? 'Appointment',
                 'notes' => $appointment->notes,
                 'status' => $appointment->status,
@@ -294,8 +297,8 @@ class DashboardController extends Controller
         $confirmed = $active->where('status', Appointment::STATUS_CONFIRMED);
 
         return [
-            'today' => now()->toDateString(),
-            'tomorrow' => now()->addDay()->toDateString(),
+            'today' => Appointment::clinicNow()->toDateString(),
+            'tomorrow' => Appointment::clinicNow()->addDay()->toDateString(),
             'totalPatients' => Pet::count(),
             'newPatientsThisMonth' => $newPatientsThisMonth,
             // Upcoming (today onward), excluding rejected ones.
@@ -345,7 +348,7 @@ class DashboardController extends Controller
             'phone' => $appointment->ownerPhone() ?? '',
             'date' => $appointment->app_date_time->format('M j, Y'),
             'time' => $appointment->app_date_time->format('g:i A'),
-            'startsAt' => $appointment->app_date_time->toIso8601String(),
+            'startsAt' => $appointment->app_date_time->format(self::CLINIC_TIME),
             'type' => $appointment->service_type ?? 'Appointment',
             'notes' => $appointment->notes,
             'status' => $appointment->status,
@@ -413,9 +416,14 @@ class DashboardController extends Controller
      */
     private function recordOptions(): array
     {
+        $emergencyFee = Service::emergencyFee();
+
         return [
+            // Shown as an automatic charge on emergencies; not in the services to tick.
+            'emergencyFee' => $emergencyFee?->only(['id', 'name', 'price']),
             'services' => Service::query()
                 ->where('is_active', true)
+                ->when($emergencyFee, fn ($query) => $query->whereKeyNot($emergencyFee->id))
                 ->with('supplies:id')
                 ->orderBy('name')
                 ->get()
@@ -602,7 +610,7 @@ class DashboardController extends Controller
     private function petRecord(Pet $pet): array
     {
         $records = $pet->medicalRecords;
-        $lastVisit = $records->first(fn (MedicalRecord $record) => $record->visit_date->lessThanOrEqualTo(now()));
+        $lastVisit = $records->first(fn (MedicalRecord $record) => $record->visit_date->lessThanOrEqualTo(Appointment::clinicNow()));
 
         return [
             'id' => $pet->petID,
@@ -621,7 +629,7 @@ class DashboardController extends Controller
             ],
             'isWalkIn' => $pet->isUnlinkedWalkIn(),
             'status' => $this->petStatus($records),
-            'lastVisitAt' => $lastVisit?->visit_date->toIso8601String(),
+            'lastVisitAt' => $lastVisit?->visit_date->format(self::CLINIC_TIME),
             'veterinarian' => $this->latestVeterinarian($records),
             'visits' => $records->map(fn (MedicalRecord $record) => $this->recordVisit($record))->values(),
         ];
@@ -682,7 +690,7 @@ class DashboardController extends Controller
         $latest = $records->first();
         $pet = $latest->pet;
         $appointment = $latest->appointment;
-        $lastVisit = $records->first(fn (MedicalRecord $record) => $record->visit_date->lessThan(now())) ?? $records->last();
+        $lastVisit = $records->first(fn (MedicalRecord $record) => $record->visit_date->lessThanOrEqualTo(Appointment::clinicNow())) ?? $records->last();
 
         return [
             'id' => $latest->pet_id,
@@ -701,7 +709,7 @@ class DashboardController extends Controller
                 'phone' => $pet?->ownerPhone() ?? $appointment?->ownerPhone(),
             ],
             'isWalkIn' => (bool) $pet?->isUnlinkedWalkIn(),
-            'lastVisitAt' => $lastVisit->visit_date->toIso8601String(),
+            'lastVisitAt' => $lastVisit->visit_date->format(self::CLINIC_TIME),
             'status' => $this->petStatus($records),
             'veterinarian' => $this->latestVeterinarian($records),
             'visits' => $records->map(fn (MedicalRecord $record) => $this->recordVisit($record, $forPetOwner))->values(),
@@ -719,7 +727,7 @@ class DashboardController extends Controller
             'id' => $record->id,
             'recordNumber' => $record->number(),
             'appointmentId' => $record->appointment_id,
-            'startsAt' => $record->visit_date->toIso8601String(),
+            'startsAt' => $record->visit_date->format(self::CLINIC_TIME),
             'type' => $record->service_type ?? 'Appointment',
             'notes' => $record->chief_complaint,
             'diagnosis' => $record->diagnosis,
@@ -731,6 +739,7 @@ class DashboardController extends Controller
             'recordStatus' => $record->status,
             'status' => $record->appointment?->status,
             'isEmergency' => (bool) $record->appointment?->is_emergency,
+            'chargesEmergencyFee' => $record->chargesEmergencyFee(),
             'veterinarian' => $record->veterinarian?->name,
             'veterinarianId' => $record->veterinarian_id,
             'startedAt' => $record->started_at?->toIso8601String(),

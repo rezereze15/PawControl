@@ -6,6 +6,7 @@ use App\Http\Requests\MarkBillingPaidRequest;
 use App\Mail\BillingReceiptMail;
 use App\Models\Billing;
 use App\Models\BillingItem;
+use App\Models\Service;
 use App\Support\EmailMask;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
@@ -53,6 +54,8 @@ class BillingController extends Controller
                 ]);
             }
 
+            $this->ensureSingleEmergencyFee($billing);
+
             $subtotal = $billing->items()->get()->sum(fn (BillingItem $item) => $item->quantity * (float) $item->unit_price);
             $discount = min((float) ($validated['discount'] ?? 0), $subtotal);
 
@@ -70,6 +73,20 @@ class BillingController extends Controller
         });
 
         return back()->with('success', 'Bill '.$billing->receiptNumber().' marked as paid. '.$this->emailReceipt($billing));
+    }
+
+    /** The emergency fee is charged at most once per bill, whatever the clerk edited or added. */
+    private function ensureSingleEmergencyFee(Billing $billing): void
+    {
+        $charged = $billing->items()->get()
+            ->filter(fn (BillingItem $item) => Service::isEmergencyFee($item->description) && (float) $item->unit_price > 0)
+            ->sum('quantity');
+
+        if ($charged > 1) {
+            throw ValidationException::withMessages([
+                'billing' => Service::EMERGENCY_FEE.' can only be charged once per bill. Keep one line with a quantity of 1.',
+            ]);
+        }
     }
 
     /**

@@ -59,7 +59,8 @@ export default function ClerkAppointmentDetailsModal({ appointment, onClose }) {
     const reject = useForm({ rejection_reason: "" });
     const [preset, setPreset] = useState("");
     const [details, setDetails] = useState("");
-    const [confirmingReject, setConfirmingReject] = useState(false);
+    // Remarks exist only while rejecting, so an appointment can't be accepted with any.
+    const [rejecting, setRejecting] = useState(false);
     const busy = accept.processing || reject.processing;
     const isPending = appointment.status === "Pending";
 
@@ -71,11 +72,26 @@ export default function ClerkAppointmentDetailsModal({ appointment, onClose }) {
 
     const reason = [preset && preset !== "Other" ? preset : "", details.trim()].filter(Boolean).join(" — ");
 
+    function startRejecting() {
+        accept.clearErrors();
+        setRejecting(true);
+    }
+
+    /** Back to the accept / reject choice: whatever was typed is thrown away. */
+    function cancelRejecting() {
+        setRejecting(false);
+        setPreset("");
+        setDetails("");
+        reject.clearErrors();
+    }
+
     function submitAccept() {
+        if (rejecting || busy) return;
         accept.post(`/appointments/${appointment.id}/accept`, { preserveScroll: true, onSuccess: onClose });
     }
 
     function submitReject() {
+        if (busy) return;
         if (reason.length < 5) {
             reject.setError("rejection_reason", "Please select a remark or describe why the appointment is rejected.");
             return;
@@ -84,7 +100,7 @@ export default function ClerkAppointmentDetailsModal({ appointment, onClose }) {
         reject.post(`/appointments/${appointment.id}/reject`, { preserveScroll: true, onSuccess: onClose });
     }
 
-    const serverError = accept.errors.appointment || reject.errors.appointment;
+    const serverError = accept.errors.appointment || accept.errors.rejection_reason || reject.errors.appointment;
 
     return (<div className="paw-modal-backdrop" onMouseDown={(event) => {
             if (event.target === event.currentTarget && !busy) onClose();
@@ -146,11 +162,11 @@ export default function ClerkAppointmentDetailsModal({ appointment, onClose }) {
                 </p>)}
             </div>)}
 
-          {isPending && (<div className="mt-5">
+          {isPending && rejecting && (<div className="mt-5">
               <label htmlFor="rejection-preset" className="mb-2 block text-sm font-bold text-[#1a0a3c]">
-                Remarks <span className="font-normal text-gray-400">(required only when rejecting)</span>
+                Remarks <span className="text-red-500">*</span> <span className="font-normal text-gray-400">(reason for rejecting, sent to the owner)</span>
               </label>
-              <select id="rejection-preset" value={preset} onChange={(event) => { setPreset(event.target.value); reject.clearErrors(); }} className="mb-2 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-paw-blue focus:outline-none focus:ring-1 focus:ring-paw-blue sm:w-80">
+              <select id="rejection-preset" autoFocus required value={preset} onChange={(event) => { setPreset(event.target.value); reject.clearErrors(); }} className="mb-2 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-paw-blue focus:outline-none focus:ring-1 focus:ring-paw-blue sm:w-80">
                 <option value="">Select a reason…</option>
                 {REJECTION_REASONS.map((option) => <option key={option} value={option}>{option}</option>)}
               </select>
@@ -162,18 +178,12 @@ export default function ClerkAppointmentDetailsModal({ appointment, onClose }) {
         </div>
 
         <footer className="paw-pet-modal-footer">
-          {isPending ? (confirmingReject ? (<>
+          {isPending ? (rejecting ? (<>
                 <span className="mr-auto text-sm text-gray-600">Reject and notify the owner?</span>
-                <button type="button" onClick={() => setConfirmingReject(false)} disabled={busy} className="rounded-lg border border-gray-300 px-5 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-50">Back</button>
-                <button type="button" onClick={submitReject} disabled={busy} className="rounded-lg bg-red-600 px-5 py-2 text-sm font-bold text-white hover:bg-red-700 disabled:opacity-60">{reject.processing ? "Rejecting…" : "Yes, reject"}</button>
+                <button type="button" onClick={cancelRejecting} disabled={busy} className="rounded-lg border border-gray-300 px-5 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-50">Back</button>
+                <button type="button" onClick={submitReject} disabled={busy} className="rounded-lg bg-red-600 px-5 py-2 text-sm font-bold text-white hover:bg-red-700 disabled:opacity-60">{reject.processing ? "Rejecting…" : "Reject & notify owner"}</button>
               </>) : (<>
-                <button type="button" onClick={() => {
-                    if (reason.length < 5) {
-                        reject.setError("rejection_reason", "Please select a remark or describe why the appointment is rejected.");
-                        return;
-                    }
-                    setConfirmingReject(true);
-                }} disabled={busy} className="mr-auto rounded-lg border-2 border-red-500 px-5 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-60">Reject Appointment</button>
+                <button type="button" onClick={startRejecting} disabled={busy} className="mr-auto rounded-lg border-2 border-red-500 px-5 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-60">Reject Appointment</button>
                 <button type="button" onClick={submitAccept} disabled={busy} className="rounded-lg border-2 border-green-700 bg-green-700 px-5 py-2 text-sm font-bold text-white hover:bg-green-800 disabled:opacity-60">{accept.processing ? "Accepting…" : "Confirm Payment & Accept"}</button>
               </>)) : (<button type="button" onClick={onClose} className="rounded-xl bg-paw-blue px-6 py-2.5 text-sm font-bold text-white hover:bg-paw-blue-dark">Close</button>)}
         </footer>

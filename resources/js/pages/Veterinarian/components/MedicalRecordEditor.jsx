@@ -46,6 +46,10 @@ function validate(data, available) {
 export default function MedicalRecordEditor({ patient, record, options = {}, onClose }) {
     const services = options.services ?? [];
     const supplyOptions = options.supplies ?? [];
+    // Emergencies are charged this fee automatically, so it's shown but never ticked.
+    const emergencyFee = record.chargesEmergencyFee ? options.emergencyFee ?? null : null;
+    // An older draft may still have the fee ticked; the server drops it too.
+    const recordServices = (record.services ?? []).filter((s) => s.id !== emergencyFee?.id);
     // Only Ongoing records open here; Completed ones are locked (the server refuses changes too).
     const form = useForm({
         diagnosis: record.diagnosis ?? "",
@@ -53,7 +57,7 @@ export default function MedicalRecordEditor({ patient, record, options = {}, onC
         suggestions: record.suggestions ?? "",
         lab_results: record.labResults ?? "",
         vet_notes: record.vetNotes ?? "",
-        services: (record.services ?? []).map((s) => s.id),
+        services: recordServices.map((s) => s.id),
         supplies: (record.supplies ?? []).map((s) => ({ id: s.id, quantity: s.quantity })),
         status: "Ongoing",
     });
@@ -86,9 +90,9 @@ export default function MedicalRecordEditor({ patient, record, options = {}, onC
     };
     const serviceInfo = useMemo(() => {
         const info = new Map(services.map((s) => [s.id, s]));
-        (record.services ?? []).forEach((s) => info.has(s.id) || info.set(s.id, { ...s, supplies: [], inactive: true }));
+        recordServices.forEach((s) => info.has(s.id) || info.set(s.id, { ...s, supplies: [], inactive: true }));
         return info;
-    }, [services, record.services]);
+    }, [services, record.services, emergencyFee?.id]);
 
     const setText = (field) => (event) => {
         form.setData(field, event.target.value);
@@ -232,6 +236,10 @@ export default function MedicalRecordEditor({ patient, record, options = {}, onC
           </Section>
 
           <Section title="Services Given" hint="Ticking a service adds the supplies it normally uses below. Shared supplies add up; unticking takes them back off.">
+            {emergencyFee && (<div className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-900">
+                <span><span className="font-semibold">{emergencyFee.name}</span> <span className="text-xs">· added to the bill automatically</span></span>
+                <span className="flex-shrink-0 text-xs">{peso.format(Number(emergencyFee.price))}</span>
+              </div>)}
             {serviceInfo.size === 0 ? <p className="text-sm text-gray-400">No active services. The admin can add them in Manage Services.</p> : (<div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {[...serviceInfo.values()].map((service) => {
                     const checked = form.data.services.includes(service.id);

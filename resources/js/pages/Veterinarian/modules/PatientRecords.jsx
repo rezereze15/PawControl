@@ -3,7 +3,7 @@ import SearchField from "@/Components/SearchField";
 import { PetAvatar } from "../../shared/dashboard/PetAvatar";
 import PatientRecordModal, { formatDate, formatTime } from "../components/PatientRecordModal";
 import TablePagination, { paginate } from "@/Components/TablePagination";
-import { LockIcon, RECORD_STATUSES, RecordStatusBadge, currentRecord, isTakenByOtherVet, lastVisit, nextVisit, selectLabel, statusRank } from "../../shared/dashboard/recordStatus";
+import { LockIcon, RECORD_STATUSES, RecordStatusBadge, currentRecord, isTakenByOtherVet, isWaitingEmergency, lastVisit, nextVisit, selectLabel, statusRank } from "../../shared/dashboard/recordStatus";
 
 const PAGE_SIZE = 10;
 const control = "rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 focus:border-paw-blue focus:outline-none";
@@ -145,6 +145,8 @@ export default function PatientRecords({ patients = [], onSelectRecord, selectin
                 // Another vet's record: only they can work on it, so this vet just views it.
                 const taken = record && isTakenByOtherVet(record, currentVetId);
                 const showAction = onSelectRecord && record && record.recordStatus !== "Upcoming" && !taken;
+                // Open to any vet, even when the pet's other record belongs to someone else.
+                const emergencyWaiting = matching.some(isWaitingEmergency);
                 const next = nextVisit(p.visits);
                 const last = lastVisit(p.visits);
                 // Who handles it: the vet on the record this row acts on, else the latest one with a vet.
@@ -179,6 +181,7 @@ export default function PatientRecords({ patients = [], onSelectRecord, selectin
                 <td className="px-5 py-4">
                   <div className="flex flex-col items-start gap-1">
                     <RecordStatusBadge status={p.status}/>
+                    {emergencyWaiting && <span className="whitespace-nowrap rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-bold text-red-700">Emergency waiting</span>}
                     <span className={`text-xs ${handler === "You" ? "font-semibold text-paw-blue" : "text-gray-500"}`}>{handler}</span>
                   </div>
                 </td>
@@ -188,7 +191,7 @@ export default function PatientRecords({ patients = [], onSelectRecord, selectin
                     {showAction && (<button type="button" onClick={() => onSelectRecord(record)} disabled={selectingId === record.id} className="rounded-lg bg-paw-blue px-3 py-1.5 text-xs font-bold text-white hover:bg-paw-blue-dark disabled:opacity-60">
                         {selectingId === record.id ? "Opening…" : selectLabel(record.recordStatus)}
                       </button>)}
-                    {onSelectRecord && taken && (<span className="inline-flex items-center gap-1 self-center text-[11px] font-semibold text-gray-500" title={`Dr. ${record.veterinarian}'s record. Only they can work on it.`}>
+                    {onSelectRecord && taken && !emergencyWaiting && (<span className="inline-flex items-center gap-1 self-center text-[11px] font-semibold text-gray-500" title={`Dr. ${record.veterinarian}'s record. Only they can work on it.`}>
                         <LockIcon className="h-3 w-3"/>View only
                       </span>)}
                   </div>

@@ -6,6 +6,7 @@ use App\Exceptions\MedicalRecordLockedException;
 use App\Exceptions\MedicalRecordTakenException;
 use App\Models\MedicalRecord;
 use App\Models\Role;
+use App\Models\Service;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -42,9 +43,17 @@ class UpdateMedicalRecordRequest extends FormRequest
             $trimmed[$field] = trim((string) $this->input($field)) ?: null;
         }
 
+        $services = (array) $this->input('services', []);
+        $record = $this->route('medicalRecord');
+        if ($record instanceof MedicalRecord && $record->chargesEmergencyFee()) {
+            // Billed automatically: dropped if a stale form or an older draft still has it ticked.
+            $feeId = Service::emergencyFee()?->id;
+            $services = array_filter($services, fn ($id) => ! is_scalar($id) || (string) $id !== (string) $feeId);
+        }
+
         $this->merge([
             ...$trimmed,
-            'services' => array_values((array) $this->input('services', [])),
+            'services' => array_values($services),
             'supplies' => array_values((array) $this->input('supplies', [])),
         ]);
     }
@@ -68,7 +77,10 @@ class UpdateMedicalRecordRequest extends FormRequest
             'services' => ['array', 'max:30'],
             // Active services, or ones already on this record (kept if the admin deactivated them since).
             'services.*' => ['integer', 'distinct', Rule::exists('services', 'id')->where(fn ($query) => $query
-                ->where('is_active', true)
+                ->where(fn ($query) => $query
+                    ->where('is_active', true)
+                    // The emergency fee is never ticked by hand.
+                    ->whereRaw('LOWER(name) <> ?', [mb_strtolower(Service::EMERGENCY_FEE)]))
                 ->orWhereIn('id', $currentServiceIds ?: [0]))],
 
             'supplies' => ['array', 'max:50'],

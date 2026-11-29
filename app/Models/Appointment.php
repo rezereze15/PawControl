@@ -65,6 +65,15 @@ class Appointment extends Model
         ];
     }
 
+    /**
+     * The clinic's current wall-clock time. app_date_time and visit_date hold the clinic's
+     * clock time with no zone, so compare them with (and fill them from) this, not now().
+     */
+    public static function clinicNow(): Carbon
+    {
+        return Carbon::parse(now(config('app.clinic_timezone'))->format('Y-m-d H:i:s'), config('app.timezone'));
+    }
+
     public function pet(): BelongsTo
     {
         return $this->belongsTo(Pet::class, 'pet_id', 'petID');

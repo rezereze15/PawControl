@@ -136,6 +136,13 @@ class AppointmentController extends Controller
     {
         abort_unless($request->user()->role === 'clerk', 403);
 
+        // Remarks are the reason for a rejection: an acceptance can't carry any.
+        if ($request->filled('rejection_reason')) {
+            return back()->withErrors([
+                'rejection_reason' => 'Remarks are only for rejecting. Clear them to accept, or reject the appointment instead.',
+            ]);
+        }
+
         $result = DB::transaction(function () use ($request, $appointment) {
             $appointment = Appointment::query()->lockForUpdate()->findOrFail($appointment->id);
 

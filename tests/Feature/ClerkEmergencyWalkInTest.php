@@ -6,6 +6,7 @@ use App\Models\Appointment;
 use App\Models\Pet;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -18,7 +19,7 @@ class ClerkEmergencyWalkInTest extends TestCase
     {
         parent::setUp();
 
-        $this->travelTo('2026-11-24 14:30:00');
+        $this->travelTo('2026-11-24 06:30:00'); // 2:30 PM at the clinic (Manila)
     }
 
     private function clerk(): User
@@ -78,7 +79,7 @@ class ClerkEmergencyWalkInTest extends TestCase
         $this->assertSame('Cruz', $appointment->ar_last_name);
         $this->assertNull($appointment->proof_of_down_payment_path);
         $this->assertStringStartsWith('EMR-261124-', $appointment->reference_number);
-        $this->assertTrue($appointment->app_date_time->equalTo(now()));
+        $this->assertTrue($appointment->app_date_time->equalTo('2026-11-24 14:30:00'));
     }
 
     public function test_clerk_attaches_walk_in_to_existing_owner_account(): void
@@ -89,6 +90,7 @@ class ClerkEmergencyWalkInTest extends TestCase
             ->post(route('clerk.emergency.store'), $this->petFields([
                 'owner_type' => 'existing',
                 'owner_id' => $owner->id,
+                'pet_type' => 'new',
             ]))
             ->assertSessionHasNoErrors();
 
@@ -153,6 +155,108 @@ class ClerkEmergencyWalkInTest extends TestCase
                 ->where('upcomingAppointments.0.proofUrl', null)
                 ->where('clerkHome.downPaymentsReceived', 0)
                 ->where('clerkHome.totalPatients', 1));
+    }
+
+    public function test_clerk_selects_an_existing_pet_without_changing_it(): void
+    {
+        $owner = $this->customer();
+        $pet = Pet::create(['petName' => 'Mingming', 'species' => 'Cat', 'breed' => 'Puspin', 'petOwnerID' => $owner->id]);
+
+        $this->actingAs($this->clerk())
+            ->post(route('clerk.emergency.store'), $this->petFields([
+                'owner_type' => 'existing',
+                'owner_id' => $owner->id,
+                'pet_type' => 'existing',
+                'pet_id' => $pet->petID,
+            ]))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('Mingming', Pet::sole()->petName);
+        $this->assertSame('Puspin', Pet::sole()->breed);
+        $appointment = Appointment::sole();
+        $this->assertSame($pet->petID, $appointment->pet_id);
+        $this->assertSame($owner->id, $appointment->user_id);
+        $this->assertSame($pet->petID, $appointment->medicalRecord->pet_id);
+        $this->assertSame('Upcoming', $appointment->medicalRecord->status);
+
+        // Same vet workflow as an accepted booking: select, then start.
+        $this->actingAs(User::factory()->create(['role' => 'veterinarian', 'status' => 'Active']));
+        $this->post(route('medical-records.select', $appointment->medicalRecord))->assertSessionHasNoErrors();
+        $this->post(route('medical-records.start', $appointment->medicalRecord))->assertSessionHasNoErrors();
+        $this->assertSame('Ongoing', $appointment->medicalRecord->fresh()->status);
+    }
+
+    public function test_existing_account_requires_a_pet_of_the_selected_owner(): void
+    {
+        $owner = $this->customer();
+        $other = Pet::create(['petName' => 'Other', 'species' => 'Dog', 'breed' => 'Aspin', 'petOwnerID' => $this->customer()->id]);
+        $unlinked = Pet::create(['petName' => 'Stray', 'species' => 'Dog', 'breed' => 'Aspin']);
+        $base = ['owner_type' => 'existing', 'owner_id' => $owner->id];
+        $this->actingAs($this->clerk());
+
+        $this->post(route('clerk.emergency.store'), $this->petFields($base))->assertSessionHasErrors('pet_type');
+        foreach ([null, $other->petID, $unlinked->petID, 999999] as $petId) {
+            $this->post(route('clerk.emergency.store'), $this->petFields([...$base, 'pet_type' => 'existing', 'pet_id' => $petId]))
+                ->assertSessionHasErrors('pet_id');
+        }
+
+        // A new pet still needs its details.
+        $this->post(route('clerk.emergency.store'), [...$base, 'pet_type' => 'new', 'notes' => 'Vomiting'])
+            ->assertSessionHasErrors(['petName', 'species', 'breed']);
+
+        $this->assertDatabaseCount('appointments', 0);
+    }
+
+    public function test_walk_in_never_uses_a_registered_pet(): void
+    {
+        $registered = Pet::create(['petName' => 'Mingming', 'species' => 'Cat', 'breed' => 'Puspin', 'petOwnerID' => $this->customer()->id]);
+
+        $this->actingAs($this->clerk())->post(route('clerk.emergency.store'), $this->petFields([
+            'owner_type' => 'walk_in', 'walk_in_owner_name' => 'Maria', 'walk_in_owner_phone' => '09171234567',
+            'pet_type' => 'existing', 'pet_id' => $registered->petID,
+        ]))->assertSessionHasNoErrors();
+
+        $this->assertDatabaseCount('pets', 2);
+        $this->assertNotSame($registered->petID, Appointment::sole()->pet_id);
+    }
+
+    public function test_owner_pets_lists_only_that_active_owners_pets_for_clerks(): void
+    {
+        $owner = $this->customer();
+        $inactive = $this->customer(['status' => 'Inactive']);
+        foreach ([$owner, $owner, $this->customer()] as $i => $petOwner) {
+            Pet::create(['petName' => "Pet {$i}", 'species' => 'Dog', 'breed' => 'Aspin', 'petOwnerID' => $petOwner->id]);
+        }
+
+        $this->actingAs($this->clerk())->getJson(route('clerk.emergency.owners.pets', $owner))
+            ->assertOk()->assertJsonCount(2, 'pets')->assertJsonPath('pets.0.name', 'Pet 0');
+        $this->getJson(route('clerk.emergency.owners.pets', $inactive))->assertNotFound();
+
+        $this->actingAs($owner)->getJson(route('clerk.emergency.owners.pets', $owner))->assertForbidden();
+    }
+
+    public function test_emergencies_reach_the_vet_today_at_any_clinic_hour(): void
+    {
+        foreach (['2026-11-24 02:00:00', '2026-11-24 23:30:00'] as $clinicTime) {
+            $this->travelTo(Carbon::parse($clinicTime, 'Asia/Manila'));
+            $this->actingAs($this->clerk())->post(route('clerk.emergency.store'), $this->petFields([
+                'owner_type' => 'walk_in', 'walk_in_owner_name' => 'Maria', 'walk_in_owner_phone' => '09171234567',
+            ]));
+            $appointment = Appointment::query()->latest('id')->firstOrFail();
+            $this->assertSame($clinicTime, $appointment->app_date_time->format('Y-m-d H:i:s'));
+            $this->assertStringStartsWith('EMR-261124-', $appointment->reference_number);
+
+            $this->get(route('dashboard.role', ['role' => 'clerk']))->assertInertia(fn (Assert $page) => $page
+                ->where('clerkHome.today', '2026-11-24')
+                ->where('upcomingAppointments', fn ($rows) => collect($rows)->contains('id', $appointment->id)));
+
+            // Sent without an offset, so the browser shows the clinic's time as saved.
+            $this->actingAs(User::factory()->create(['role' => 'veterinarian', 'status' => 'Active']))
+                ->get(route('dashboard.role', ['role' => 'veterinarian']))
+                ->assertInertia(fn (Assert $page) => $page
+                    ->where('todaysAppointments', fn ($rows) => collect($rows)->contains(fn ($row) => $row['id'] === $appointment->id
+                        && $row['startsAt'] === str_replace(' ', 'T', $clinicTime))));
+        }
     }
 
     public function test_only_clerks_can_create_emergency_walk_ins(): void

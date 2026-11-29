@@ -92,6 +92,10 @@ Route::middleware(['auth', 'auth.session', EnsureProfileIsComplete::class])->gro
         Route::get('/owners', [ClerkEmergencyController::class, 'owners'])
             ->middleware('throttle:60,1')
             ->name('owners');
+        Route::get('/owners/{owner}/pets', [ClerkEmergencyController::class, 'pets'])
+            ->whereNumber('owner')
+            ->middleware('throttle:60,1')
+            ->name('owners.pets');
         Route::post('/', [ClerkEmergencyController::class, 'store'])->name('store');
     });
 

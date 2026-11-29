@@ -215,7 +215,7 @@ class MedicalRecordTest extends TestCase
 
         $this->actingAs($this->user('clerk'))->post(route('clerk.emergency.store'), [
             'petName' => 'Bantay', 'species' => 'Dog', 'breed' => 'Aspin', 'notes' => 'Vomiting',
-            'owner_type' => 'existing', 'owner_id' => $owner->id,
+            'owner_type' => 'existing', 'owner_id' => $owner->id, 'pet_type' => 'new',
         ]);
 
         $this->actingAs($owner)

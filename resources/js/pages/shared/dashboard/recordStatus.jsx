@@ -43,6 +43,12 @@ export const isLocked = (status) => status === "Completed";
 /** Another vet selected this record: only they can work on it, so this vet can only view it. */
 export const isTakenByOtherVet = (record, vetId) => record?.veterinarianId != null && record.veterinarianId !== vetId;
 
+/**
+ * An emergency no vet has selected yet. A returning pet can have one next to another open
+ * record, so screens that focus on one record per pet must not hide it.
+ */
+export const isWaitingEmergency = (record) => Boolean(record?.isEmergency) && record.recordStatus === "Upcoming";
+
 /** Label of the vet's button for a record in this status, or null when there is none (locked). */
 export function selectLabel(status) {
     if (status === "Upcoming") return "Select";

@@ -1,8 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "@inertiajs/react";
+import { PetAvatar } from "../../shared/dashboard/PetAvatar";
+import { formatPetAge } from "../../shared/dashboard/petAge";
 
 const input = "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800 focus:border-[#3b0f8c] focus:outline-none focus:ring-1 focus:ring-[#3b0f8c]";
+const heading = "text-sm font-extrabold uppercase tracking-wide text-[#3b0f8c]";
 const PHONE = /^\+?[0-9][0-9\s\-()]{6,28}$/;
+const PET_FIELDS = ["petName", "species", "breed", "sex", "age", "weight"];
+
+const OWNER_OPTIONS = [
+    { value: "existing", title: "Already has an account", body: "Find the owner, then pick one of their pets or add a new one." },
+    { value: "walk_in", title: "Does not have an account", body: "Enter the owner's name and contact number, then add the pet." },
+];
 
 function Field({ id, label, required, error, hint, children, className = "" }) {
     return (<div className={className}>
@@ -19,21 +28,29 @@ function Field({ id, label, required, error, hint, children, className = "" }) {
 // The server (StoreEmergencyWalkInRequest) checks everything again.
 function validate(data, selectedOwner) {
     const errors = {};
-    if (!data.petName.trim()) errors.petName = "The pet's name is required.";
-    if (!data.species) errors.species = "Select the species.";
-    if (!data.breed.trim()) errors.breed = "The breed is required (use \"Unknown\" or \"Mixed\" if unsure).";
-    if (data.age !== "" && !(Number.isInteger(Number(data.age)) && Number(data.age) >= 0 && Number(data.age) <= 40)) errors.age = "Enter the age in whole years (0–40).";
-    if (data.weight !== "" && !(Number(data.weight) >= 0)) errors.weight = "Enter a valid weight in kg.";
-    if (!data.notes.trim()) errors.notes = "Describe the emergency or symptoms so the veterinarian can prepare.";
+    const isExisting = data.owner_type === "existing";
 
-    if (data.owner_type === "existing" && !selectedOwner) {
-        errors.owner_id = "Search for and select the pet owner, or choose \"No account\".";
+    if (isExisting && !selectedOwner) {
+        errors.owner_id = "Search for and select the pet owner.";
+        return errors;
     }
-    if (data.owner_type === "walk_in") {
+    if (isExisting && (!data.pet_type || (data.pet_type === "existing" && !data.pet_id))) {
+        errors.pet_id = "Select one of the owner's pets or add a new pet.";
+        return errors;
+    }
+    if (!isExisting) {
         if (!data.walk_in_owner_name.trim()) errors.walk_in_owner_name = "The owner's name is required.";
         if (!data.walk_in_owner_phone.trim()) errors.walk_in_owner_phone = "The owner's contact number is required.";
         else if (!PHONE.test(data.walk_in_owner_phone.trim())) errors.walk_in_owner_phone = "Enter a valid contact number (digits, spaces, + - and brackets only).";
     }
+    if (!isExisting || data.pet_type === "new") {
+        if (!data.petName.trim()) errors.petName = "The pet's name is required.";
+        if (!data.species) errors.species = "Select the species.";
+        if (!data.breed.trim()) errors.breed = "The breed is required (use \"Unknown\" or \"Mixed\" if unsure).";
+        if (data.age !== "" && !(Number.isInteger(Number(data.age)) && Number(data.age) >= 0 && Number(data.age) <= 40)) errors.age = "Enter the age in whole years (0–40).";
+        if (data.weight !== "" && !(Number(data.weight) >= 0)) errors.weight = "Enter a valid weight in kg.";
+    }
+    if (!data.notes.trim()) errors.notes = "Describe the emergency or symptoms so the veterinarian can prepare.";
     return errors;
 }
 
@@ -46,12 +63,13 @@ function OwnerSearch({ selected, onSelect, error }) {
 
     useEffect(() => {
         const term = search.trim();
+        // Also makes any request still in flight stale, so its results are ignored.
+        const id = ++requestId.current;
+        setResults([]);
         if (term.length < 2) {
-            setResults([]);
             setStatus("idle");
             return undefined;
         }
-        const id = ++requestId.current;
         setStatus("loading");
         const timer = setTimeout(async () => {
             try {
@@ -73,21 +91,24 @@ function OwnerSearch({ selected, onSelect, error }) {
     }, [search]);
 
     if (selected) {
-        return (<div className="flex items-center justify-between gap-3 rounded-xl border border-violet-200 bg-violet-50 px-4 py-3">
-          <div className="min-w-0">
-            <p className="truncate text-sm font-bold text-[#1a0a3c]">{selected.name}</p>
-            <p className="truncate text-xs text-gray-500">{[selected.phone, selected.email].filter(Boolean).join(" · ")}</p>
+        return (<div>
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-violet-200 bg-violet-50 px-4 py-3">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-bold text-[#1a0a3c]">{selected.name}</p>
+              <p className="truncate text-xs text-gray-500">{[selected.phone, selected.email].filter(Boolean).join(" · ")}</p>
+            </div>
+            <button type="button" onClick={() => onSelect(null)} className="flex-shrink-0 text-xs font-semibold text-paw-blue hover:underline">Change</button>
           </div>
-          <button type="button" onClick={() => onSelect(null)} className="flex-shrink-0 text-xs font-semibold text-paw-blue hover:underline">Change</button>
+          {error && <p className="mt-1 text-xs text-red-600" role="alert">{error}</p>}
         </div>);
     }
 
     return (<div>
-      <input id="emergency-owner-search" type="search" className={input} value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search by name, email, username or phone…" autoComplete="off" aria-describedby="emergency-owner-results"/>
+      <input id="emergency-owner-search" type="search" className={input} value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => event.key === "Enter" && event.preventDefault()} placeholder="Search by name, email, username or phone…" autoComplete="off" autoFocus aria-describedby="emergency-owner-results"/>
       <div id="emergency-owner-results" aria-live="polite" className="mt-2">
         {status === "loading" && <p className="text-xs text-gray-400">Searching…</p>}
         {status === "error" && <p className="text-xs text-red-600">Could not search pet owners. Try again.</p>}
-        {status === "done" && results.length === 0 && <p className="text-xs text-gray-500">No pet owner account matches “{search.trim()}”. Use “No account” instead.</p>}
+        {status === "done" && results.length === 0 && <p className="text-xs text-gray-500">No pet owner account matches “{search.trim()}”. If they have no account, go back and choose “Does not have an account”.</p>}
         {results.length > 0 && (<ul className="max-h-48 divide-y divide-gray-100 overflow-y-auto rounded-xl border border-gray-200">
             {results.map((owner) => (<li key={owner.id}>
                 <button type="button" onClick={() => onSelect(owner)} className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-violet-50 focus:bg-violet-50 focus:outline-none">
@@ -104,13 +125,84 @@ function OwnerSearch({ selected, onSelect, error }) {
     </div>);
 }
 
+/** The selected owner's registered pets (GET /clerk/emergency/owners/{id}/pets), plus "Add new pet". */
+function PetPicker({ ownerId, petType, petId, onSelectPet, onAddNew, error }) {
+    const [pets, setPets] = useState([]);
+    const [status, setStatus] = useState("loading"); // loading | done | error
+    const [attempt, setAttempt] = useState(0);
+
+    useEffect(() => {
+        const controller = new AbortController();
+        fetch(`/clerk/emergency/owners/${ownerId}/pets`, {
+            headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" },
+            credentials: "same-origin",
+            signal: controller.signal,
+        })
+            .then((response) => {
+                if (!response.ok) throw new Error(String(response.status));
+                return response.json();
+            })
+            .then((body) => {
+                setPets(body.pets ?? []);
+                setStatus("done");
+            })
+            .catch(() => {
+                if (!controller.signal.aborted) setStatus("error");
+            });
+        return () => controller.abort();
+    }, [ownerId, attempt]);
+
+    const retry = () => {
+        setStatus("loading");
+        setAttempt((n) => n + 1);
+    };
+    const option = (active) => `flex w-full items-center gap-3 rounded-xl border-2 px-4 py-3 text-left transition focus:outline-none focus:ring-2 focus:ring-violet-300 ${active ? "border-[#3b0f8c] bg-violet-50" : "border-gray-200 hover:border-gray-300"}`;
+
+    return (<div className="flex flex-col gap-3">
+      <div aria-live="polite">
+        {status === "loading" && <p className="text-xs text-gray-400">Loading pets…</p>}
+        {status === "error" && (<p className="text-xs text-red-600">
+            Could not load this owner&apos;s pets. <button type="button" onClick={retry} className="font-semibold underline">Try again</button>
+          </p>)}
+        {status === "done" && pets.length === 0 && <p className="text-xs text-gray-500">This owner has no registered pets yet. Add a new pet below.</p>}
+      </div>
+      <div className="grid max-h-72 grid-cols-1 gap-3 overflow-y-auto p-0.5 sm:grid-cols-2">
+        {pets.map((pet) => {
+            const active = petType === "existing" && petId === pet.id;
+            return (<button key={pet.id} type="button" aria-pressed={active} onClick={() => onSelectPet(pet)} className={option(active)}>
+                <PetAvatar name={pet.name} photo={pet.photo} size="sm"/>
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-bold text-[#1a0a3c]">{pet.name}</span>
+                  <span className="block truncate text-xs text-gray-500">{[pet.species, pet.breed, pet.sex, formatPetAge(pet)].filter(Boolean).join(" · ")}</span>
+                </span>
+              </button>);
+        })}
+        <button type="button" aria-pressed={petType === "new"} onClick={onAddNew} className={option(petType === "new")}>
+          <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-violet-100 text-xl font-bold text-[#3b0f8c]" aria-hidden="true">+</span>
+          <span>
+            <span className="block text-sm font-bold text-[#1a0a3c]">Add new pet</span>
+            <span className="block text-xs text-gray-500">Saved under this owner&apos;s account.</span>
+          </span>
+        </button>
+      </div>
+      {error && <p className="text-xs text-red-600" role="alert">{error}</p>}
+    </div>);
+}
+
 /**
- * Clerk-only: register an emergency walk-in. Creates the pet profile and a Confirmed
- * emergency visit that goes straight to the veterinarians' queue.
+ * Clerk-only: register an emergency walk-in. First asks whether the owner has an account,
+ * then collects the owner, the pet and the symptoms. Saving creates a Confirmed emergency
+ * visit and its medical record, which go straight to the veterinarians' queue.
  */
 export default function EmergencyWalkInModal({ onClose }) {
     const [selectedOwner, setSelectedOwner] = useState(null);
     const form = useForm({
+        owner_type: "", // "" while the clerk is still on the account check
+        owner_id: "",
+        pet_type: "",
+        pet_id: "",
+        walk_in_owner_name: "",
+        walk_in_owner_phone: "",
         petName: "",
         species: "",
         breed: "",
@@ -118,10 +210,6 @@ export default function EmergencyWalkInModal({ onClose }) {
         age: "",
         weight: "",
         notes: "",
-        owner_type: "walk_in",
-        owner_id: "",
-        walk_in_owner_name: "",
-        walk_in_owner_phone: "",
     });
 
     useEffect(() => {
@@ -137,17 +225,24 @@ export default function EmergencyWalkInModal({ onClose }) {
 
     function chooseOwnerType(type) {
         form.setData("owner_type", type);
-        form.clearErrors("owner_id", "walk_in_owner_name", "walk_in_owner_phone");
+        form.clearErrors();
     }
 
     function selectOwner(owner) {
         setSelectedOwner(owner);
-        form.setData("owner_id", owner?.id ?? "");
-        form.clearErrors("owner_id");
+        // Another owner means other pets: start the pet choice over.
+        form.setData((data) => ({ ...data, owner_id: owner?.id ?? "", pet_type: "", pet_id: "" }));
+        form.clearErrors();
+    }
+
+    function choosePet(type, id = "") {
+        form.setData((data) => ({ ...data, pet_type: type, pet_id: id }));
+        form.clearErrors("pet_type", "pet_id", ...PET_FIELDS);
     }
 
     function submit(event) {
         event.preventDefault();
+        if (!form.data.owner_type || form.processing) return;
         const errors = validate(form.data, selectedOwner);
         form.clearErrors();
         if (Object.keys(errors).length > 0) {
@@ -156,19 +251,22 @@ export default function EmergencyWalkInModal({ onClose }) {
         }
         form.transform((data) => {
             const payload = { ...data };
-            // Send only the fields for the chosen owner option.
+            // Send only the fields for the chosen path.
+            let unused = ["owner_id", "pet_type", "pet_id"];
             if (data.owner_type === "existing") {
-                delete payload.walk_in_owner_name;
-                delete payload.walk_in_owner_phone;
-            } else {
-                delete payload.owner_id;
+                unused = ["walk_in_owner_name", "walk_in_owner_phone", ...(data.pet_type === "existing" ? PET_FIELDS : ["pet_id"])];
             }
+            unused.forEach((field) => delete payload[field]);
             return payload;
         });
         form.post("/clerk/emergency", { preserveScroll: true, onSuccess: onClose });
     }
 
-    const isExisting = form.data.owner_type === "existing";
+    const ownerType = form.data.owner_type;
+    const isExisting = ownerType === "existing";
+    const isWalkIn = ownerType === "walk_in";
+    const addingPet = isWalkIn || (isExisting && selectedOwner && form.data.pet_type === "new");
+    const petChosen = addingPet || (isExisting && selectedOwner && form.data.pet_type === "existing");
 
     return (<div className="paw-modal-backdrop" onMouseDown={(event) => {
             if (event.target === event.currentTarget && !form.processing) onClose();
@@ -190,11 +288,45 @@ export default function EmergencyWalkInModal({ onClose }) {
         </header>
 
         <div className="paw-pet-modal-body flex flex-col gap-6">
-          <section aria-labelledby="emergency-pet-heading" className="flex flex-col gap-4">
-            <h3 id="emergency-pet-heading" className="text-sm font-extrabold uppercase tracking-wide text-[#3b0f8c]">Pet details</h3>
+          {!ownerType && (<section aria-labelledby="emergency-account-heading" className="flex flex-col gap-4">
+            <h3 id="emergency-account-heading" className={heading}>Does the pet owner have an account?</h3>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {OWNER_OPTIONS.map((option) => (<button key={option.value} type="button" onClick={() => chooseOwnerType(option.value)} className="rounded-xl border-2 border-gray-200 px-5 py-6 text-left transition hover:border-[#3b0f8c] hover:bg-violet-50 focus:outline-none focus:ring-2 focus:ring-violet-300">
+                  <span className="block text-base font-bold text-[#1a0a3c]">{option.title}</span>
+                  <span className="mt-1 block text-xs text-gray-500">{option.body}</span>
+                </button>))}
+            </div>
+          </section>)}
+
+          {isExisting && (<section aria-labelledby="emergency-owner-heading" className="flex flex-col gap-4">
+            <h3 id="emergency-owner-heading" className={heading}>Owner</h3>
+            <Field id="emergency-owner-search" label="Pet owner account" required>
+              <OwnerSearch selected={selectedOwner} onSelect={selectOwner} error={form.errors.owner_id}/>
+            </Field>
+          </section>)}
+
+          {isExisting && selectedOwner && (<section aria-labelledby="emergency-pick-heading" className="flex flex-col gap-4">
+            <h3 id="emergency-pick-heading" className={heading}>Which pet is this for?</h3>
+            <PetPicker key={selectedOwner.id} ownerId={selectedOwner.id} petType={form.data.pet_type} petId={form.data.pet_id} onSelectPet={(pet) => choosePet("existing", pet.id)} onAddNew={() => choosePet("new")} error={form.errors.pet_id || form.errors.pet_type}/>
+          </section>)}
+
+          {isWalkIn && (<section aria-labelledby="emergency-owner-heading" className="flex flex-col gap-4">
+            <h3 id="emergency-owner-heading" className={heading}>Owner</h3>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field id="emergency-owner-name" label="Owner Name" required error={form.errors.walk_in_owner_name}>
+                <input id="emergency-owner-name" className={input} value={form.data.walk_in_owner_name} onChange={set("walk_in_owner_name")} maxLength={100} autoComplete="off" autoFocus/>
+              </Field>
+              <Field id="emergency-owner-phone" label="Contact Number" required error={form.errors.walk_in_owner_phone}>
+                <input id="emergency-owner-phone" type="tel" inputMode="tel" className={input} value={form.data.walk_in_owner_phone} onChange={set("walk_in_owner_phone")} maxLength={30} placeholder="09XX XXX XXXX" autoComplete="off"/>
+              </Field>
+            </div>
+          </section>)}
+
+          {addingPet && (<section aria-labelledby="emergency-pet-heading" className="flex flex-col gap-4">
+            <h3 id="emergency-pet-heading" className={heading}>New pet details</h3>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field id="emergency-pet-name" label="Pet Name" required error={form.errors.petName}>
-                <input id="emergency-pet-name" className={input} value={form.data.petName} onChange={set("petName")} maxLength={50} autoComplete="off" autoFocus/>
+                <input id="emergency-pet-name" className={input} value={form.data.petName} onChange={set("petName")} maxLength={50} autoComplete="off" autoFocus={isExisting}/>
               </Field>
               <Field id="emergency-species" label="Species" required error={form.errors.species}>
                 <select id="emergency-species" className={input} value={form.data.species} onChange={set("species")}>
@@ -220,45 +352,22 @@ export default function EmergencyWalkInModal({ onClose }) {
                 <input id="emergency-weight" type="number" inputMode="decimal" min="0" step="0.01" className={input} value={form.data.weight} onChange={set("weight")}/>
               </Field>
             </div>
+          </section>)}
+
+          {petChosen && (<section aria-labelledby="emergency-visit-heading" className="flex flex-col gap-4">
+            <h3 id="emergency-visit-heading" className={heading}>Emergency</h3>
             <Field id="emergency-notes" label="Emergency notes / symptoms" required error={form.errors.notes}>
               <textarea id="emergency-notes" rows={3} className={input} value={form.data.notes} onChange={set("notes")} maxLength={1000} placeholder="What happened, symptoms, when they started…"/>
             </Field>
-          </section>
-
-          <section aria-labelledby="emergency-owner-heading" className="flex flex-col gap-4">
-            <h3 id="emergency-owner-heading" className="text-sm font-extrabold uppercase tracking-wide text-[#3b0f8c]">Owner</h3>
-            <div role="radiogroup" aria-labelledby="emergency-owner-heading" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {[
-            { value: "walk_in", title: "No account (walk-in)", body: "Enter the owner's name and contact number." },
-            { value: "existing", title: "Existing pet owner", body: "Attach the pet to a registered account." },
-        ].map((option) => {
-            const active = form.data.owner_type === option.value;
-            return (<button key={option.value} type="button" role="radio" aria-checked={active} onClick={() => chooseOwnerType(option.value)} className={`rounded-xl border-2 px-4 py-3 text-left transition focus:outline-none focus:ring-2 focus:ring-violet-300 ${active ? "border-[#3b0f8c] bg-violet-50" : "border-gray-200 hover:border-gray-300"}`}>
-                    <span className="block text-sm font-bold text-[#1a0a3c]">{option.title}</span>
-                    <span className="block text-xs text-gray-500">{option.body}</span>
-                  </button>);
-        })}
-            </div>
-
-            {isExisting ? (<Field id="emergency-owner-search" label="Pet owner account" required>
-                <OwnerSearch selected={selectedOwner} onSelect={selectOwner} error={form.errors.owner_id}/>
-              </Field>) : (<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Field id="emergency-owner-name" label="Owner Name" required error={form.errors.walk_in_owner_name}>
-                  <input id="emergency-owner-name" className={input} value={form.data.walk_in_owner_name} onChange={set("walk_in_owner_name")} maxLength={100} autoComplete="off"/>
-                </Field>
-                <Field id="emergency-owner-phone" label="Contact Number" required error={form.errors.walk_in_owner_phone}>
-                  <input id="emergency-owner-phone" type="tel" inputMode="tel" className={input} value={form.data.walk_in_owner_phone} onChange={set("walk_in_owner_phone")} maxLength={30} placeholder="09XX XXX XXXX" autoComplete="off"/>
-                </Field>
-                <p className="text-[11px] text-gray-400 sm:col-span-2">Saved with a walk-in tag so the record can be linked to the owner&apos;s account later.</p>
-              </div>)}
-          </section>
+          </section>)}
         </div>
 
         <footer className="paw-pet-modal-footer">
+          {ownerType && <button type="button" onClick={() => chooseOwnerType("")} disabled={form.processing} className="rounded-lg border border-gray-300 px-5 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-50 sm:mr-auto">Back</button>}
           <button type="button" onClick={onClose} disabled={form.processing} className="rounded-lg border border-gray-300 px-5 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-50">Cancel</button>
-          <button type="submit" disabled={form.processing} className="rounded-lg bg-red-600 px-6 py-2 text-sm font-bold text-white hover:bg-red-700 disabled:opacity-60">
+          {ownerType && (<button type="submit" disabled={form.processing} className="rounded-lg bg-green-700 px-6 py-2 text-sm font-bold text-white hover:bg-green-800 disabled:opacity-60">
             {form.processing ? "Saving…" : "Save & Send to Vet Queue"}
-          </button>
+          </button>)}
         </footer>
       </form>
     </div>);
