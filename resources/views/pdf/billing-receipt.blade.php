@@ -102,6 +102,7 @@
                 <table class="totals">
                     <tr><td style="font-weight: bold;">Subtotal</td><td class="num">{{ $peso($subtotal) }}</td></tr>
                     <tr><td style="font-weight: bold;">Discount</td><td class="num">– {{ $peso($discount) }}</td></tr>
+                    <tr><td style="font-weight: bold;">Down payment <span style="font-weight: normal; color: #6b7280;">{{ ($downPayment ?? 0) > 0 ? '(paid at booking)' : '(none)' }}</span></td><td class="num">– {{ $peso($downPayment ?? 0) }}</td></tr>
                     <tr class="total-row"><td>{{ $paid ? 'TOTAL PAID' : 'TOTAL DUE' }}</td><td class="num">{{ $peso($total) }}</td></tr>
                 </table>
             </td>

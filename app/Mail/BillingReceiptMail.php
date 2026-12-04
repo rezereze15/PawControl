@@ -43,6 +43,7 @@ class BillingReceiptMail extends Mailable
                     'Pet' => $receipt['pet'],
                     'Visit' => $receipt['service'].', '.$receipt['visitDate'],
                     'Attending veterinarian' => $receipt['veterinarian'],
+                    'Down payment (paid at booking)' => $receipt['downPayment'] > 0 ? BillingReceipt::peso($receipt['downPayment']) : null,
                     'Paid on' => $receipt['paidAt'],
                     'Reference no.' => $receipt['referenceNumber'],
                 ]),

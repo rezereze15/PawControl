@@ -63,7 +63,8 @@ class BillingController extends Controller
                 'discount' => $discount,
                 'notes' => $validated['notes'] ?? null,
                 'reference_number' => $validated['referenceNumber'] ?? null,
-                'amount_paid' => round($subtotal - $discount, 2),
+                // Collected at the desk: the online down payment is already credited.
+                'amount_paid' => Billing::amountDue($subtotal, $discount, (float) $billing->down_payment),
                 'status' => Billing::STATUS_PAID,
                 'paid_at' => now(),
                 'paid_by' => $clerkId,

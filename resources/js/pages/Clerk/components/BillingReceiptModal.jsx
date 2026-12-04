@@ -9,11 +9,15 @@ const peso = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP'
 
 const lineAmount = (item) => (Number(item.qty) || 0) * (Number(item.unitPrice) || 0);
 
-/** Subtotal, discount and total for a billing (also used for the list's Amount column). */
+/**
+ * Subtotal, discount, down payment and total for a billing (also used for the list's Amount
+ * column). The ₱200 down payment was paid online at booking, so the total due excludes it.
+ */
 export function billingTotals(bill) {
     const subtotal = [...(bill.items ?? []), bill.other ?? {}].reduce((sum, item) => sum + lineAmount(item), 0);
     const discount = Number(bill.discount) || 0;
-    return { subtotal, discount, total: Math.max(0, subtotal - discount) };
+    const downPayment = Number(bill.downPayment) || 0;
+    return { subtotal, discount, downPayment, total: Math.max(0, subtotal - discount - downPayment) };
 }
 
 /** "Dr. Name" for the attending vet; names already titled ("Dr. X", "Doc X") are kept as is. */
@@ -62,7 +66,7 @@ export default function BillingReceiptModal({ bill, onClose }) {
     const updateItem = (id, changes) => update({ items: draft.items.map((item) => (item.id === id ? { ...item, ...changes } : item)) });
     const updateOther = (changes) => update({ other: { ...draft.other, ...changes } });
 
-    const { subtotal, discount, total } = billingTotals(shown);
+    const { subtotal, discount, downPayment, total } = billingTotals(shown);
     const other = shown.other ?? { description: '', qty: 0, unitPrice: 0 };
 
     const closeConfirm = useCallback(() => setConfirming(false), []);
@@ -234,6 +238,14 @@ export default function BillingReceiptModal({ bill, onClose }) {
                     ? <input type="number" min="0" step="0.01" value={shown.discount} onChange={(event) => update({ discount: event.target.value })} aria-label="Discount" className={`${cellInput} max-w-[110px] text-right`}/>
                     : `– ${peso.format(discount)}`}
                   </dd>
+                </div>
+                {/* Always shown, so the clerk can see whether the ₱200 online down payment was credited. */}
+                <div className="flex items-center justify-between gap-3 px-3 py-3">
+                  <dt>
+                    <span className="block font-bold">Down payment</span>
+                    <span className="block text-xs text-gray-500">{downPayment > 0 ? "Paid online at booking" : "None (walk-in)"}</span>
+                  </dt>
+                  <dd className={downPayment > 0 ? "text-green-700" : ""}>– {peso.format(downPayment)}</dd>
                 </div>
                 <div className="flex items-center justify-between gap-3 bg-violet-50 px-3 py-3">
                   <dt className="font-bold uppercase">Total Due</dt>

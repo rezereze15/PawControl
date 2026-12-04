@@ -205,7 +205,8 @@ class BillingTest extends TestCase
 
         $billing->refresh();
         $this->assertSame(Billing::STATUS_PAID, $billing->status);
-        $this->assertSame('900.00', $billing->amount_paid); // 2 x 400 + 150 - 50
+        $this->assertSame('200.00', $billing->down_payment); // paid online at booking
+        $this->assertSame('700.00', $billing->amount_paid); // 2 x 400 + 150 - 50 discount - 200 down payment
         $this->assertSame('50.00', $billing->discount);
         $this->assertSame('OR-1001', $billing->reference_number);
         $this->assertSame('Senior discount', $billing->notes);
@@ -224,7 +225,8 @@ class BillingTest extends TestCase
                 ->where('billings.0.paidAt', '2026-11-26')
                 ->where('billings.0.paidBy', 'Maloi Clerk')
                 ->where('billings.0.referenceNumber', 'OR-1001')
-                ->where('billings.0.amountPaid', 900)
+                ->where('billings.0.amountPaid', 700)
+                ->where('billings.0.downPayment', 200)
                 ->where('clerkHome.upcomingBilling', 0));
     }
 
@@ -239,7 +241,7 @@ class BillingTest extends TestCase
             ->assertSessionHasErrors('billing');
 
         $billing->refresh();
-        $this->assertSame('400.00', $billing->amount_paid);
+        $this->assertSame('200.00', $billing->amount_paid); // 400 - 200 down payment
         $this->assertNull($billing->reference_number);
     }
 
@@ -276,7 +278,8 @@ class BillingTest extends TestCase
             $mail->assertHasSubject('Your receipt '.$mail->billing->receiptNumber()." from Bigpaw's Animal Clinic");
             $mail->assertSeeInHtml('Payment received');
             $mail->assertSeeInHtml('OR-2002');
-            $mail->assertSeeInText('Total paid: ₱400.00');
+            $mail->assertSeeInText('Down payment (paid at booking): ₱200.00');
+            $mail->assertSeeInText('Total paid: ₱200.00');
 
             return $mail->hasTo($owner->email)
                 && collect($mail->attachments())->contains(fn (Attachment $file) => $file->as === $fileName && $file->mime === 'application/pdf');

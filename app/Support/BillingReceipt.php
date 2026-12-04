@@ -35,6 +35,7 @@ final class BillingReceipt
 
         $subtotal = array_sum(array_column($items, 'amount'));
         $discount = (float) $billing->discount;
+        $downPayment = (float) $billing->down_payment;
 
         return [
             'clinic' => self::CLINIC,
@@ -51,7 +52,8 @@ final class BillingReceipt
             'items' => $items,
             'subtotal' => $subtotal,
             'discount' => $discount,
-            'total' => $billing->amount_paid !== null ? (float) $billing->amount_paid : max(0, $subtotal - $discount),
+            'downPayment' => $downPayment,
+            'total' => $billing->amount_paid !== null ? (float) $billing->amount_paid : Billing::amountDue($subtotal, $discount, $downPayment),
             'notes' => $billing->notes,
             'veterinarian' => self::doctor($billing->veterinarian?->name),
             'paid' => $billing->isPaid(),

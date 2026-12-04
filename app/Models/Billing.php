@@ -15,6 +15,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $veterinarian_id the attending vet who completed the diagnosis
  * @property string $status Unpaid, Partially Paid or Paid
  * @property string $discount
+ * @property string $down_payment paid online at booking, credited on this bill (0 for walk-ins)
  * @property string|null $notes
  * @property Carbon $issued_at
  * @property string|null $reference_number receipt reference entered by the clerk
@@ -31,19 +32,21 @@ class Billing extends Model
     public const STATUS_PAID = 'Paid';
 
     protected $fillable = [
-        'medical_record_id', 'veterinarian_id', 'status', 'discount', 'notes', 'issued_at',
+        'medical_record_id', 'veterinarian_id', 'status', 'discount', 'down_payment', 'notes', 'issued_at',
         'reference_number', 'amount_paid', 'paid_at', 'paid_by',
     ];
 
     protected $attributes = [
         'status' => self::STATUS_UNPAID,
         'discount' => 0,
+        'down_payment' => 0,
     ];
 
     protected function casts(): array
     {
         return [
             'discount' => 'decimal:2',
+            'down_payment' => 'decimal:2',
             'amount_paid' => 'decimal:2',
             'issued_at' => 'datetime',
             'paid_at' => 'datetime',
@@ -53,6 +56,23 @@ class Billing extends Model
     public function isPaid(): bool
     {
         return $this->status === self::STATUS_PAID;
+    }
+
+    /**
+     * The down payment to credit on a record's bill: what the customer paid online when
+     * booking. Emergency walk-ins (and records without an appointment) paid none.
+     */
+    public static function downPaymentFor(MedicalRecord $record): int
+    {
+        $appointment = $record->appointment;
+
+        return $appointment && ! $appointment->is_emergency ? Appointment::DOWN_PAYMENT : 0;
+    }
+
+    /** What the clerk collects: lines minus discount minus the down payment, never below 0. */
+    public static function amountDue(float $subtotal, float $discount, float $downPayment): float
+    {
+        return round(max(0, $subtotal - $discount - $downPayment), 2);
     }
 
     /** The clerk who marked the bill as paid. */
@@ -75,7 +95,11 @@ class Billing extends Model
     {
         $billing = self::query()->firstOrCreate(
             ['medical_record_id' => $record->id],
-            ['veterinarian_id' => $veterinarianId, 'issued_at' => $record->completed_at ?? now()],
+            [
+                'veterinarian_id' => $veterinarianId,
+                'issued_at' => $record->completed_at ?? now(),
+                'down_payment' => self::downPaymentFor($record),
+            ],
         );
 
         if (! $billing->wasRecentlyCreated) {

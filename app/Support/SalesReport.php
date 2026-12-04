@@ -107,17 +107,20 @@ final class SalesReport
             ->get();
     }
 
-    /** Lines minus the discount: what the bill asks for (the amount collected once paid). */
+    /** Lines minus the discount and the online down payment: what the clerk still has to collect. */
     private static function billTotal(Billing $billing): float
     {
         $subtotal = $billing->items->sum(fn (BillingItem $item) => $item->quantity * (float) $item->unit_price);
 
-        return max(0, $subtotal - (float) $billing->discount);
+        return Billing::amountDue($subtotal, (float) $billing->discount, (float) $billing->down_payment);
     }
 
+    /** Revenue from a bill: paid at the desk plus the down payment already paid online. */
     private static function amountCollected(Billing $billing): float
     {
-        return $billing->amount_paid === null ? self::billTotal($billing) : (float) $billing->amount_paid;
+        $desk = $billing->amount_paid === null ? self::billTotal($billing) : (float) $billing->amount_paid;
+
+        return $desk + (float) $billing->down_payment;
     }
 
     /**

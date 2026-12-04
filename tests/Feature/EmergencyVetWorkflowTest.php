@@ -227,6 +227,8 @@ class EmergencyVetWorkflowTest extends TestCase
         $this->assertSame(1, $billing->items()->sole()->quantity);
 
         $this->post(route('billings.pay', $billing), ['items' => [$line]])->assertSessionHasNoErrors();
+        // A walk-in paid no online down payment, so nothing is credited.
+        $this->assertSame('0.00', $billing->fresh()->down_payment);
         $this->assertSame('1500.00', $billing->fresh()->amount_paid);
     }
 

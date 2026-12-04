@@ -295,6 +295,8 @@ class DashboardController extends Controller
                     ])->values(),
                     'other' => ['description' => '', 'qty' => 0, 'unitPrice' => 0],
                     'discount' => (float) $billing->discount,
+                    // Paid online at booking; the clerk collects the total minus this.
+                    'downPayment' => (float) $billing->down_payment,
                     'notes' => $billing->notes ?? '',
                     'referenceNumber' => $billing->reference_number ?? '',
                     'paidAt' => $billing->paid_at?->toDateString(),
