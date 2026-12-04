@@ -65,10 +65,11 @@ final class SalesReport
             'latestPayments' => self::latestPayments(),
             'services' => self::services($start, $now, $paid),
             'supplies' => self::suppliesUsed($start, $now),
+            'forecast' => SalesForecast::build($now),
         ];
     }
 
-    private static function timezone(): string
+    public static function timezone(): string
     {
         return config('app.clinic_timezone', 'Asia/Manila');
     }
@@ -120,7 +121,7 @@ final class SalesReport
     }
 
     /** Revenue from a bill: paid at the desk plus the down payment already paid online. */
-    private static function amountCollected(Billing $billing): float
+    public static function amountCollected(Billing $billing): float
     {
         $desk = $billing->amount_paid === null ? self::billTotal($billing) : (float) $billing->amount_paid;
 
@@ -170,10 +171,11 @@ final class SalesReport
 
     /**
      * Revenue per day (week, month) or per month (year). Days or months still ahead
-     * have no value (null), so the chart line stops at today.
+     * have no value (null), so the chart line stops at today; their "expected" value
+     * (SalesForecast) draws the dashed line instead, when there is enough history.
      *
      * @param  Collection<int, Billing>  $paid
-     * @return list<array{key: string, label: string, short: string, paid: float|null}>
+     * @return list<array{key: string, label: string, short: string, paid: float|null, expected: float|null}>
      */
     private static function series(string $period, CarbonImmutable $start, CarbonImmutable $now, Collection $paid): array
     {
@@ -189,6 +191,7 @@ final class SalesReport
             default => $start->daysInMonth,
         };
         $today = $now->format($keyFormat);
+        $expected = SalesForecast::expectedFor($period, $now);
         $points = [];
 
         for ($i = 0; $i < $steps; $i++) {
@@ -204,6 +207,13 @@ final class SalesReport
                     default => $day->format('M j'),
                 },
                 'paid' => $key > $today ? null : ($totals[$key] ?? 0.0),
+                // Dashed line: starts at today's point (so it joins the solid line), then the
+                // forecast for each day or month ahead. Null everywhere with too little history.
+                'expected' => match (true) {
+                    $expected === null, $key < $today => null,
+                    $key === $today => $totals[$key] ?? 0.0,
+                    default => $expected($day),
+                },
             ];
         }
 
@@ -395,7 +405,7 @@ final class SalesReport
     }
 
     /** "Nov 1 – 27, 2026", "Oct 26 – Nov 1, 2026", "Dec 29, 2025 – Jan 4, 2026". */
-    private static function rangeLabel(CarbonImmutable $from, CarbonImmutable $to): string
+    public static function rangeLabel(CarbonImmutable $from, CarbonImmutable $to): string
     {
         return match (true) {
             $from->isSameDay($to) => $from->format('M j, Y'),

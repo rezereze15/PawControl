@@ -7,6 +7,7 @@ import LatestPayments from "../components/sales/LatestPayments";
 import { CARD } from "../components/sales/salesFormat";
 import Skeleton from "@/Components/Skeleton";
 import ServicesTab, { ServicesSkeleton } from "../components/sales/ServicesTab";
+import ForecastsTab from "../components/sales/ForecastsTab";
 
 const PERIODS = [
     { id: "week", label: "This week" },
@@ -18,7 +19,7 @@ const PERIODS = [
 const TABS = [
     { id: "overview", label: "Overview" },
     { id: "services", label: "Services & supplies" },
-    { id: "forecasts", label: "Forecasts", step: 3 },
+    { id: "forecasts", label: "Forecasts" },
     { id: "insights", label: "Clinic insights", step: 4 },
 ];
 
@@ -125,6 +126,8 @@ export default function SalesReports({ report }) {
           </>)}
 
         {tab === "services" && (loadingPeriod ? <ServicesSkeleton/> : <ServicesTab report={report}/>)}
+        {/* Forecasts don't depend on the period, so they stay on screen while it reloads. */}
+        {tab === "forecasts" && <ForecastsTab forecast={report.forecast}/>}
 
         {comingStep && (<div className={`${CARD} border-dashed py-10 text-center`}>
             <p className="text-base font-bold text-[#1a0a3c]">{TABS.find((item) => item.id === tab).label}</p>
