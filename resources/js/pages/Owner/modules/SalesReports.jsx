@@ -6,6 +6,7 @@ import MoneyMix from "../components/sales/MoneyMix";
 import LatestPayments from "../components/sales/LatestPayments";
 import { CARD } from "../components/sales/salesFormat";
 import Skeleton from "@/Components/Skeleton";
+import ServicesTab, { ServicesSkeleton } from "../components/sales/ServicesTab";
 
 const PERIODS = [
     { id: "week", label: "This week" },
@@ -16,7 +17,7 @@ const PERIODS = [
 // `step`: the Sales Reports build step that fills the tab in.
 const TABS = [
     { id: "overview", label: "Overview" },
-    { id: "services", label: "Services & supplies", step: 2 },
+    { id: "services", label: "Services & supplies" },
     { id: "forecasts", label: "Forecasts", step: 3 },
     { id: "insights", label: "Clinic insights", step: 4 },
 ];
@@ -122,6 +123,8 @@ export default function SalesReports({ report }) {
             </div>
             <LatestPayments payments={report.latestPayments}/>
           </>)}
+
+        {tab === "services" && (loadingPeriod ? <ServicesSkeleton/> : <ServicesTab report={report}/>)}
 
         {comingStep && (<div className={`${CARD} border-dashed py-10 text-center`}>
             <p className="text-base font-bold text-[#1a0a3c]">{TABS.find((item) => item.id === tab).label}</p>

@@ -4,11 +4,13 @@ namespace App\Support;
 
 use App\Models\Billing;
 use App\Models\BillingItem;
+use App\Models\MedicalRecord;
 use App\Models\MedicalSupply;
 use App\Models\Service;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The clinic owner's Sales Reports, worked out from the real bills for one period
@@ -61,6 +63,8 @@ final class SalesReport
             'series' => self::series($period, $start, $now, $paid),
             'mix' => self::mix($paid),
             'latestPayments' => self::latestPayments(),
+            'services' => self::services($start, $now, $paid),
+            'supplies' => self::suppliesUsed($start, $now),
         ];
     }
 
@@ -241,12 +245,120 @@ final class SalesReport
     }
 
     /**
+     * Names keyed in lower case, for matching whatever the capitals ("consultation" =>
+     * "Consultation"); the value keeps the spelling from the list.
+     *
      * @param  Collection<int, string>  $names
-     * @return array<string, true>
+     * @return array<string, string>
      */
     private static function lowercaseNames(Collection $names): array
     {
-        return $names->mapWithKeys(fn (string $name) => [mb_strtolower(trim($name)) => true])->all();
+        return $names->mapWithKeys(fn (string $name) => [mb_strtolower(trim($name)) => $name])->all();
+    }
+
+    /**
+     * Services tab: how often each service was given (records the vets completed in the
+     * period) and how much each brought in (service lines on the bills paid in the period).
+     *
+     * @param  Collection<int, Billing>  $paid
+     * @return array{mostUsed: list<array{name: string, visits: int}>, revenue: list<array{name: string, amount: float}>}
+     */
+    private static function services(CarbonImmutable $from, CarbonImmutable $to, Collection $paid): array
+    {
+        $names = self::lowercaseNames(Service::query()->pluck('name'));
+
+        $visits = [];
+        $records = MedicalRecord::query()
+            ->with('services')
+            ->where('status', MedicalRecord::STATUS_COMPLETED)
+            ->whereBetween('completed_at', [$from->utc(), $to->utc()])
+            ->get(['id', 'service_type']);
+
+        foreach ($records as $record) {
+            // Same rule as the bill: the services the vet ticked, else the booked service.
+            $given = $record->services->pluck('name')->all()
+                ?: array_filter([$names[mb_strtolower(trim((string) $record->service_type))] ?? null]);
+
+            foreach ($given as $name) {
+                $visits[$name] = ($visits[$name] ?? 0) + 1;
+            }
+        }
+
+        $revenue = [];
+        foreach ($paid as $billing) {
+            foreach ($billing->items as $item) {
+                $name = $names[mb_strtolower(trim($item->description))] ?? null;
+
+                if ($name !== null) {
+                    $revenue[$name] = ($revenue[$name] ?? 0) + $item->quantity * (float) $item->unit_price;
+                }
+            }
+        }
+
+        return [
+            'mostUsed' => self::ranked($visits, 'visits'),
+            'revenue' => self::ranked(array_map(fn (float|int $amount) => round((float) $amount, 2), $revenue), 'amount'),
+        ];
+    }
+
+    /**
+     * [name => number] as a list, biggest first; equal numbers in name order.
+     *
+     * @param  array<string, int|float>  $values
+     * @return list<array<string, string|int|float>>
+     */
+    private static function ranked(array $values, string $key): array
+    {
+        return collect($values)
+            ->map(fn (int|float $value, string $name) => ['name' => $name, $key => $value])
+            ->sortBy([[$key, 'desc'], ['name', 'asc']])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Supplies the vets used on the records completed in the period: one SQL GROUP BY
+     * adds up the amount and its value (at the price saved on each record), next to
+     * today's stock. Low = at or below the reorder level, as in the Medical Supplies module.
+     *
+     * @return list<array{id: int, name: string, unit: string, used: int, value: float, inStock: int, low: bool}>
+     */
+    private static function suppliesUsed(CarbonImmutable $from, CarbonImmutable $to): array
+    {
+        return DB::table('medical_record_supplies')
+            ->join('medical_records', 'medical_records.id', '=', 'medical_record_supplies.medical_record_id')
+            ->join('medical_supplies', 'medical_supplies.id', '=', 'medical_record_supplies.medical_supply_id')
+            ->where('medical_records.status', MedicalRecord::STATUS_COMPLETED)
+            ->whereBetween('medical_records.completed_at', [$from->utc(), $to->utc()])
+            ->groupBy(
+                'medical_supplies.id',
+                'medical_supplies.name',
+                'medical_supplies.unit_of_measure',
+                'medical_supplies.stock_quantity',
+                'medical_supplies.reorder_level',
+            )
+            ->select([
+                'medical_supplies.id',
+                'medical_supplies.name',
+                'medical_supplies.unit_of_measure',
+                'medical_supplies.stock_quantity',
+                'medical_supplies.reorder_level',
+                DB::raw('SUM(medical_record_supplies.quantity) AS used'),
+                DB::raw('SUM(medical_record_supplies.quantity * medical_record_supplies.unit_price) AS value'),
+            ])
+            ->get()
+            ->map(fn (object $row) => [
+                'id' => (int) $row->id,
+                'name' => $row->name,
+                'unit' => $row->unit_of_measure,
+                'used' => (int) $row->used,
+                'value' => round((float) $row->value, 2),
+                'inStock' => (int) $row->stock_quantity,
+                'low' => (int) $row->stock_quantity <= (int) $row->reorder_level,
+            ])
+            ->sortBy([['value', 'desc'], ['name', 'asc']])
+            ->values()
+            ->all();
     }
 
     /**

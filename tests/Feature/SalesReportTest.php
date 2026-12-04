@@ -32,13 +32,13 @@ class SalesReportTest extends TestCase
         return User::factory()->create(['role' => $role, 'status' => 'Active']);
     }
 
-    private function record(string $petName = 'Milo'): MedicalRecord
+    private function record(string $petName = 'Milo', string $serviceType = 'Consultation'): MedicalRecord
     {
         $owner = $this->user('customer');
         $pet = Pet::create(['petName' => $petName, 'species' => 'Dog', 'breed' => 'Aspin', 'petOwnerID' => $owner->id]);
         $appointment = Appointment::create([
             'ar_first_name' => 'Jamie', 'ar_last_name' => 'Owner', 'pet_id' => $pet->petID,
-            'service_type' => 'Consultation', 'notes' => 'Check-up', 'app_date_time' => '2026-11-20 10:00:00',
+            'service_type' => $serviceType, 'notes' => 'Check-up', 'app_date_time' => '2026-11-20 10:00:00',
             'reference_number' => (string) $this->reference++, 'status' => Appointment::STATUS_CONFIRMED,
             'user_id' => $owner->id,
         ]);
@@ -72,6 +72,29 @@ class SalesReportTest extends TestCase
         }
 
         return $billing;
+    }
+
+    /**
+     * A record the vet completed at $completedAt (UTC), with the services ticked and the
+     * supplies used [supply, qty, unit price].
+     *
+     * @param  list<Service>  $services
+     * @param  list<array{0: MedicalSupply, 1: int, 2: float|int}>  $supplies
+     */
+    private function completed(string $completedAt, array $services = [], array $supplies = [], string $serviceType = 'Consultation'): MedicalRecord
+    {
+        $record = $this->record(serviceType: $serviceType);
+
+        foreach ($services as $service) {
+            $record->services()->attach($service->id, ['price' => $service->price]);
+        }
+        foreach ($supplies as [$supply, $quantity, $price]) {
+            $record->supplies()->attach($supply->id, ['quantity' => $quantity, 'unit_price' => $price]);
+        }
+
+        $record->forceFill(['status' => MedicalRecord::STATUS_COMPLETED, 'completed_at' => $completedAt])->save();
+
+        return $record;
     }
 
     private function ownerDashboard(string $query = '')
@@ -217,6 +240,81 @@ class SalesReportTest extends TestCase
             ->where('salesReport.mix.billed', 0)
             ->has('salesReport.latestPayments', 0)
             ->has('salesReport.series', 30)
+            ->has('salesReport.services.mostUsed', 0)
+            ->has('salesReport.services.revenue', 0)
+            ->has('salesReport.supplies', 0)
+        );
+    }
+
+    public function test_most_used_services_count_each_completed_visit(): void
+    {
+        $vaccination = Service::create(['name' => 'Vaccination', 'price' => 500, 'is_active' => true]);
+        $deworming = Service::create(['name' => 'Deworming', 'price' => 300, 'is_active' => true]);
+        Service::create(['name' => 'Consultation', 'price' => 400, 'is_active' => true]);
+
+        $this->completed('2026-11-10 02:00:00', services: [$vaccination, $deworming]);
+        $this->completed('2026-11-12 02:00:00', services: [$vaccination]);
+        // No service ticked: the booked Consultation counts, as on the bill.
+        $this->completed('2026-11-15 02:00:00');
+        // Completed in October, or not completed yet: not counted.
+        $this->completed('2026-10-20 02:00:00', services: [$vaccination]);
+        $ongoing = $this->record();
+        $ongoing->services()->attach($deworming->id, ['price' => 300]);
+        $ongoing->forceFill(['status' => MedicalRecord::STATUS_ONGOING])->save();
+
+        $this->ownerDashboard()->assertInertia(fn (Assert $page) => $page
+            ->has('salesReport.services.mostUsed', 3)
+            ->where('salesReport.services.mostUsed.0', ['name' => 'Vaccination', 'visits' => 2])
+            // Equal counts in name order.
+            ->where('salesReport.services.mostUsed.1', ['name' => 'Consultation', 'visits' => 1])
+            ->where('salesReport.services.mostUsed.2', ['name' => 'Deworming', 'visits' => 1])
+        );
+    }
+
+    public function test_revenue_by_service_comes_from_service_lines_on_paid_bills(): void
+    {
+        Service::create(['name' => 'Vaccination', 'price' => 500, 'is_active' => true]);
+        Service::create(['name' => 'Deworming', 'price' => 300, 'is_active' => true]);
+
+        // Gauze Pads (a supply) and Nail trim (Others) are not services.
+        $this->bill([['Vaccination', 1, 500], ['Gauze Pads', 2, 50], ['Nail trim', 1, 150]], paidAt: '2026-11-20 02:00:00');
+        $this->bill([['vaccination', 2, 500], ['Deworming', 1, 300]], paidAt: '2026-11-21 02:00:00');
+        $this->bill([['Deworming', 1, 300]]);                                    // not paid yet
+        $this->bill([['Deworming', 1, 300]], paidAt: '2026-10-10 02:00:00');     // paid in October
+
+        $this->ownerDashboard()->assertInertia(fn (Assert $page) => $page
+            ->has('salesReport.services.revenue', 2)
+            ->where('salesReport.services.revenue.0', ['name' => 'Vaccination', 'amount' => 1500])
+            ->where('salesReport.services.revenue.1', ['name' => 'Deworming', 'amount' => 300])
+        );
+    }
+
+    public function test_supplies_used_in_the_period_with_the_stock_left(): void
+    {
+        $syringe = MedicalSupply::create([
+            'name' => 'Test Syringe', 'category' => 'Consumable', 'unit_of_measure' => 'pcs',
+            'stock_quantity' => 3, 'reorder_level' => 10, 'unit_price' => 20, 'is_active' => true,
+        ]);
+        $vaccine = MedicalSupply::create([
+            'name' => 'Test Vaccine', 'category' => 'Vaccine', 'unit_of_measure' => 'vial',
+            'stock_quantity' => 25, 'reorder_level' => 10, 'unit_price' => 450, 'is_active' => true,
+        ]);
+
+        $this->completed('2026-11-10 02:00:00', supplies: [[$syringe, 4, 20], [$vaccine, 1, 450]]);
+        // The syringe price went up between the visits: each visit keeps its own price.
+        $this->completed('2026-11-12 02:00:00', supplies: [[$syringe, 2, 25]]);
+        $this->completed('2026-10-01 02:00:00', supplies: [[$vaccine, 5, 450]]);   // October
+
+        $this->ownerDashboard()->assertInertia(fn (Assert $page) => $page
+            ->has('salesReport.supplies', 2)
+            ->where('salesReport.supplies.0', [
+                'id' => $vaccine->id, 'name' => 'Test Vaccine', 'unit' => 'vial',
+                'used' => 1, 'value' => 450, 'inStock' => 25, 'low' => false,
+            ])
+            ->where('salesReport.supplies.1', [
+                'id' => $syringe->id, 'name' => 'Test Syringe', 'unit' => 'pcs',
+                'used' => 6, 'value' => 130, 'inStock' => 3, 'low' => true,   // 4 × 20 + 2 × 25
+            ])
         );
     }
 
