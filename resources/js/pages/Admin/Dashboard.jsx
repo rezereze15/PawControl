@@ -6,7 +6,7 @@ import AdminHomeSection from './components/AdminHomeSection';
 import AdminManageUsers from './modules/ManageUsers';
 import AdminManageServices from './modules/ManageServices';
 import AdminManageSupplies from './modules/ManageSupplies';
-import AdminStaffActivity from './modules/StaffActivity';
+import AdminStaffActivity from '../Owner/modules/StaffActivity';
 import DashboardPlaceholder from '../shared/dashboard/Placeholder';
 import UserSettings from '../Customer/modules/UserSettings';
 import FlashToast from '@/Components/FlashToast';

@@ -6,7 +6,7 @@ import TablePagination, { paginate } from "@/Components/TablePagination";
 import UserAvatar from "@/Components/UserAvatar";
 
 /**
- * Admin → Staff Activity: who processed each payment, which vet handled each pet, and who
+ * Clinic owner → Staff Activity: who processed each payment, which vet handled each pet, and who
  * reviewed each booking (accountability). Read-only. Data comes from App\Support\StaffActivity.
  */
 
@@ -196,7 +196,7 @@ const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
-function AdminStaffActivity({ activity = {} }) {
+function StaffActivity({ activity = {} }) {
     const [tabId, setTabId] = useState("payments");
     const [page, setPage] = useState(1);
     const [range, setRange] = useState("month");
@@ -345,4 +345,4 @@ function AdminStaffActivity({ activity = {} }) {
       </div>
     </div>);
 }
-export default AdminStaffActivity;
+export default StaffActivity;

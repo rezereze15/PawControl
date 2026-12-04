@@ -524,6 +524,8 @@ class DashboardController extends Controller
         return [
             'petRecords' => fn () => $this->ownerPetRecords(),
             'salesReport' => fn () => SalesReport::build($period),
+            // Who processed payments, handled pets and reviewed bookings (Staff Activity page).
+            'staffActivity' => fn () => StaffActivity::forAdmin(),
         ];
     }
 

@@ -10,6 +10,7 @@ import VeterinarianDashboard from './Veterinarian/Dashboard';
 import { AppointmentWizard } from './Customer/modules/MakeAppointment';
 import AdminDashboard from './Admin/Dashboard';
 import SalesReports from './Owner/modules/SalesReports';
+import StaffActivity from './Owner/modules/StaffActivity';
 import ClerkDashboard from './Clerk/Dashboard';
 import PetMedicalRecords from './Owner/modules/PetMedicalRecords';
 import CustomerDashboardLayout from '../Layouts/CustomerDashboardLayout';
@@ -83,7 +84,7 @@ function CustomerDashboard({ username, onLogout, owner, profile, pets, customerA
             </>)}
     </CustomerDashboardLayout>);
 }
-function OwnerDashboard({ username, onLogout, profile, petRecords = [], salesReport = null, flash }) {
+function OwnerDashboard({ username, onLogout, profile, petRecords = [], salesReport = null, staffActivity = {}, flash }) {
     const [section, setSection] = useState("home");
     const [sidebarOpen, setSidebarOpen] = useState(true);
     const navItems = [
@@ -112,6 +113,15 @@ function OwnerDashboard({ username, onLogout, profile, petRecords = [], salesRep
         </svg>),
         },
         {
+            id: "activity",
+            label: "Staff Activity",
+            icon: (<svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2" strokeLinecap="round"/>
+          <rect x="9" y="3" width="6" height="4" rx="1"/>
+          <path d="m9 14 2 2 4-4" strokeLinecap="round" strokeLinejoin="round"/>
+        </svg>),
+        },
+        {
             id: "settings",
             label: "User Settings",
             icon: <PersonIcon className="w-5 h-5" color="currentColor"/>,
@@ -122,6 +132,7 @@ function OwnerDashboard({ username, onLogout, profile, petRecords = [], salesRep
     {section === "home" && <OwnerHomeSection username={username}/>}
           {section === "records" && <PetMedicalRecords records={petRecords}/>}
           {section === "sales" && <SalesReports report={salesReport}/>}
+          {section === "activity" && <StaffActivity activity={staffActivity}/>}
           {section === "settings" && <UserSettings profile={profile}/>}
     </StaffDashboardLayout>);
 }
@@ -154,7 +165,7 @@ function RoleDashboard({ role = 'customer', username: authenticatedUsername, own
     if (role === 'veterinarian')
         return <VeterinarianDashboard username={username} onLogout={logout} profile={profile} confirmedAppointments={confirmedAppointments} todaysAppointments={todaysAppointments} clinicToday={clinicToday} patientRecords={patientRecords} recordOptions={recordOptions} vetHome={vetHome} flash={flash}/>;
     if (role === 'owner')
-        return <OwnerDashboard username={username} onLogout={logout} profile={profile} petRecords={petRecords} salesReport={salesReport} flash={flash}/>;
+        return <OwnerDashboard username={username} onLogout={logout} profile={profile} petRecords={petRecords} salesReport={salesReport} staffActivity={staffActivity} flash={flash}/>;
     return <DashboardHome username={username} onLogout={logout} owner={owner} profile={profile} pets={pets} customerAppointments={customerAppointments} medicalRecords={medicalRecords} incomingAppointment={incomingAppointment} upcomingAppointmentCount={upcomingAppointmentCount} flash={flash}/>;
 }
 function DashboardHome({ username, onLogout, owner, profile, pets, customerAppointments, medicalRecords, incomingAppointment, upcomingAppointmentCount, flash }) {
