@@ -24,7 +24,17 @@ function CustomerDashboard({ username, onLogout, owner, profile, pets, customerA
     const [section, setSection] = useState("home");
     const userId = usePage().props.auth?.user?.id;
     // Reopen the booking wizard if this tab was in the middle of a booking before a reload.
-    const [booking, setBookingState] = useState(() => Boolean(readBookingDraft(userId)?.open));
+    // A draft flagged `submitting` whose reference number is already in this customer's
+    // appointments means the booking was saved before the reload: don't reopen the wizard.
+    const [booking, setBookingState] = useState(() => {
+        const draft = readBookingDraft(userId);
+        const ref = draft?.data?.reference_number?.trim();
+        if (draft?.submitting && ref && customerAppointments.some((appointment) => String(appointment.referenceNumber) === ref)) {
+            clearBookingDraft(userId);
+            return false;
+        }
+        return Boolean(draft?.open);
+    });
     const setBooking = (open) => {
         if (!open) clearBookingDraft(userId);
         setBookingState(open);

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreAppointmentRequest;
 use App\Models\Appointment;
 use App\Models\Billing;
 use App\Models\BillingItem;
@@ -147,7 +148,13 @@ class DashboardController extends Controller
             && ! in_array($appointment->status, [Appointment::STATUS_REJECTED, Appointment::STATUS_CANCELLED], true);
 
         return [
-            'owner' => $user->only(['name', 'phone', 'email', 'address']),
+            'owner' => [
+                ...$user->only(['name', 'phone', 'email', 'address']),
+                // Pre-fills the booking's authorized representative with the owner's own name.
+                ...collect(RegistrationRules::splitName($user->name))->only(['first_name', 'last_name'])->all(),
+            ],
+            // The booking page checks/shrinks the proof of payment against this before upload.
+            'proofMaxKb' => StoreAppointmentRequest::proofMaxKb(),
             'customerAppointments' => fn () => $appointments()->map($toArray)->values(),
             // Only records of pets this user owns (not every visit they booked).
             'medicalRecords' => fn () => $this->medicalRecordsByPet(

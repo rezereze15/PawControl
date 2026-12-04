@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { formatPetAge } from "../../shared/dashboard/petAge";
 import AddPetModal from "./AddPetModal";
+import AppointmentWizardNav from "./AppointmentWizardNav";
+import HintIcon from "./HintIcon";
 
 const icon = {
     phone: <path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2" strokeLinecap="round" strokeLinejoin="round"/>,
@@ -37,7 +39,7 @@ function AppointmentStep1({ owner, pets = [], data, setData, errors, onNext, onC
         <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="flex flex-col gap-4 rounded-2xl border border-gray-200 bg-white p-5">
           <div className="flex items-center gap-3">
-            <div className="flex size-11 flex-none items-center justify-center rounded-full bg-purple-50 text-base font-extrabold text-[#3b0f8c]">
+            <div className="flex size-11 flex-none items-center justify-center rounded-full bg-paw-blue text-base font-extrabold text-[#ffbb50]">
               {owner?.name?.trim()?.[0]?.toUpperCase() ?? "?"}
             </div>
             <div className="min-w-0">
@@ -54,7 +56,10 @@ function AppointmentStep1({ owner, pets = [], data, setData, errors, onNext, onC
 
         <div className="flex flex-col gap-4 rounded-2xl border border-gray-200 bg-gray-50/60 p-5">
           <div>
-            <p className="text-sm font-bold text-[#1a0a3c]">Authorized Representative <span className="text-red-500">*</span></p>
+            <p className="flex items-center text-sm font-bold text-[#1a0a3c]">
+              Authorized Representative <span className="ml-1 text-red-500">*</span>
+              <HintIcon id="ar-hint" text="If you, the owner, are bringing the pet yourself, enter your own name here."/>
+            </p>
             <p className="text-xs text-gray-500">The person bringing the pet to the clinic.</p>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1">
@@ -79,39 +84,38 @@ function AppointmentStep1({ owner, pets = [], data, setData, errors, onNext, onC
           <h3 className="text-xl font-extrabold text-[#1a0a3c]">Animal Signalment</h3>
           <p className="text-sm text-gray-500">Select the pet for this visit. <span className="text-red-500">*</span></p>
         </div>
-        <div className="grid grid-cols-1 gap-3 sm:flex sm:flex-wrap sm:gap-4">
-          {pets.map((pet) => (<button key={pet.id} type="button" onClick={() => setData("pet_id", String(pet.id))} aria-pressed={String(data.pet_id) === String(pet.id)} className={`border-2 rounded-xl p-4 flex items-center gap-3 w-full sm:w-56 transition-colors ${String(data.pet_id) === String(pet.id)
-                ? "border-[#3b0f8c] bg-purple-50"
-                : "border-gray-200 hover:border-[#3b0f8c]"}`}>
-              <div className="w-14 h-14 rounded-full overflow-hidden flex-shrink-0 bg-gray-100 flex items-center justify-center text-[#3b0f8c] font-bold">
+        <div className="grid grid-cols-1 gap-3 sm:flex sm:flex-wrap sm:gap-4" role="group" aria-label="Pets">
+          {pets.map((pet) => {
+            const selected = String(data.pet_id) === String(pet.id);
+            return (<button key={pet.id} type="button" onClick={() => setData("pet_id", String(pet.id))} aria-pressed={selected} className={`relative flex w-full cursor-pointer items-center gap-3 rounded-xl border-2 p-4 text-left transition-[border-color,background-color,box-shadow] duration-150 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#ffbb50] sm:w-60 ${selected
+                ? "border-paw-blue bg-paw-blue-soft shadow-[0_8px_18px_-10px_rgb(25_4_63/0.5)]"
+                : errors.pet_id ? "border-red-300 bg-white hover:border-paw-blue/50" : "border-gray-200 bg-white hover:border-paw-blue/50 hover:bg-gray-50"}`}>
+              <div className={`flex size-14 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-paw-blue-soft font-bold text-paw-blue transition-shadow ${selected ? "ring-2 ring-paw-blue ring-offset-2 ring-offset-paw-blue-soft" : ""}`}>
                 {pet.photoUrl ? <img src={pet.photoUrl} alt={`${pet.name} profile`} className="h-full w-full object-cover"/> : (pet.name?.[0] ?? "?")}
               </div>
-              <div className="min-w-0 text-left">
-                <p className="truncate font-extrabold text-[#1a0a3c] text-sm">{pet.name}</p>
-                <p className="text-gray-500 text-xs">{pet.breed || pet.species || "Pet"}</p>
-                <p className="text-gray-400 text-xs">{formatPetAge(pet) ?? ""}</p>
+              <div className="min-w-0 pr-5 text-left">
+                <p className="truncate text-sm font-extrabold text-[#1a0a3c]">{pet.name}</p>
+                <p className="truncate text-xs text-gray-500">{pet.breed || pet.species || "Pet"}</p>
+                <p className="text-xs text-gray-400">{formatPetAge(pet) ?? ""}</p>
               </div>
-            </button>))}
-          <button type="button" onClick={() => setShowAddPet(true)} className="border-2 border-gray-200 rounded-xl p-4 flex flex-row items-center justify-center gap-3 w-full sm:w-40 sm:min-h-[112px] sm:flex-col sm:gap-2 hover:border-[#3b0f8c] transition-colors">
-            <div className="w-12 h-12 rounded-full border-2 border-[#3b0f8c] flex items-center justify-center">
-              <svg className="w-6 h-6 text-[#3b0f8c]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+              {selected && (<span className="paw-pop absolute top-2.5 right-2.5 grid size-5 place-items-center rounded-full bg-paw-blue text-white" aria-hidden="true">
+                  <svg className="size-3" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="3"><path d="M4 10l4 4 8-8" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                </span>)}
+            </button>);
+          })}
+          <button type="button" onClick={() => setShowAddPet(true)} className="group flex w-full cursor-pointer flex-row items-center justify-center gap-3 rounded-xl border-2 border-dashed border-gray-300 p-4 text-paw-blue transition-colors hover:border-paw-blue hover:bg-paw-blue-soft/50 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#ffbb50] sm:w-40 sm:flex-col sm:gap-2">
+            <span className="grid size-10 place-items-center rounded-full bg-paw-blue-soft transition-colors group-hover:bg-paw-blue group-hover:text-white">
+              <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
                 <path d="M12 5v14M5 12h14" strokeLinecap="round"/>
               </svg>
-            </div>
-            <span className="text-[#3b0f8c] font-bold text-xs">Add new pet</span>
+            </span>
+            <span className="text-xs font-bold">Add new pet</span>
           </button>
         </div>
         {fieldError("pet_id")}
       </section>
 
-      <div className="flex justify-between pt-2">
-        <button onClick={onCancel} className="border-2 border-gray-400 text-gray-600 px-6 py-2 rounded-full text-sm font-bold hover:bg-gray-50 transition-colors">
-          Cancel
-        </button>
-        <button onClick={onNext} className="border-2 border-paw-blue bg-paw-blue text-white px-6 py-2 rounded-full text-sm font-bold hover:bg-paw-blue-dark hover:border-paw-blue-dark transition-colors">
-          Next
-        </button>
-      </div>
+      <AppointmentWizardNav backLabel="Cancel" onBack={onCancel} onNext={onNext}/>
     </div>);
 }
 export default AppointmentStep1;

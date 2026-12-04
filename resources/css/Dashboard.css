@@ -163,12 +163,12 @@
 .paw-appointment-history [role="group"] { align-items: center; }
 .paw-appointment-history li { min-width: 0; }
 .paw-appointment-flow { width: 100%; gap: 24px; }
-.paw-appointment-card { width: 100%; padding: 32px; border-color: #e9d5ff; border-radius: 16px; box-shadow: 0 1px 2px rgb(23 4 61 / 8%); }
+.paw-appointment-card { width: 100%; padding: 32px; border-color: rgb(25 4 63 / 14%); border-radius: 16px; box-shadow: 0 1px 2px rgb(23 4 61 / 8%); }
 .paw-appointment-card > h1 { margin: 0 0 2px; font-size: 24px; line-height: 1.25; }
 .paw-appointment-card > p { margin-bottom: 24px; }
 .paw-appointment-card > .border-t { padding-top: 24px; }
 .paw-appointment-card .border-t .border-t { padding-top: 24px; }
-.paw-modal-backdrop { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; overflow-y: auto; padding: 16px; background: rgb(15 23 42 / 54%); backdrop-filter: blur(5px); animation: paw-fade-in .18s ease-out both; }
+.paw-modal-backdrop { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; overflow-y: auto; padding: 16px; background: rgb(15 23 42 / 54%); backdrop-filter: blur(5px); animation: paw-fade-in .18s ease-out both; font-family: 'Instrument Sans', 'Segoe UI', sans-serif; }
 .paw-pet-modal { display: flex; width: min(100%, 680px); max-height: min(90vh, 850px); flex-direction: column; overflow: hidden; border: 1px solid rgb(255 255 255 / 75%); border-radius: 24px; background: #fff; box-shadow: 0 28px 80px rgb(15 23 42 / 28%); animation: paw-modal-in .22s cubic-bezier(.2,.8,.2,1) both; }
 .paw-pet-details-modal { width: min(100%, 580px); }
 .paw-pet-modal-header { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 16px; padding: 22px 24px; border-bottom: 1px solid #f1f3f8; background: linear-gradient(180deg, #fff 0%, #fdfcff 100%); }

@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { formatPetAge } from "../../shared/dashboard/petAge";
 import { leanPhoto } from "../../shared/dashboard/assets";
 
@@ -50,6 +52,92 @@ const Icon = {
     file: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>,
 };
 
+function formatSize(bytes) {
+    if (bytes == null) return "";
+    return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/** Full-size look at the uploaded receipt image, so it can be checked before booking. */
+function ProofPreview({ file, url, onClose }) {
+    useEffect(() => {
+        const onKeyDown = (event) => event.key === "Escape" && onClose();
+        window.addEventListener("keydown", onKeyDown);
+        return () => window.removeEventListener("keydown", onKeyDown);
+    }, [onClose]);
+
+    return createPortal(<div className="paw-modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+      <div role="dialog" aria-modal="true" aria-labelledby="proof-preview-title" className="paw-pet-modal w-[min(100%,720px)]">
+        <header className="paw-pet-modal-header">
+          <div className="min-w-0">
+            <h2 id="proof-preview-title" className="text-base font-extrabold text-[#1a0a3c]">Proof of payment</h2>
+            <p className="truncate text-xs text-gray-500">{file.name} · {formatSize(file.size)}</p>
+          </div>
+          <button type="button" onClick={onClose} autoFocus aria-label="Close preview" className="grid size-9 flex-none cursor-pointer place-items-center rounded-full text-gray-500 transition-colors hover:bg-gray-100 hover:text-[#1a0a3c] focus-visible:outline-2 focus-visible:outline-[#ffbb50]">
+            <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" strokeLinecap="round"/></svg>
+          </button>
+        </header>
+        <div className="paw-pet-modal-body grid place-items-center bg-gray-50">
+          <img src={url} alt={`Uploaded proof of payment: ${file.name}`} className="max-h-[70vh] w-auto max-w-full rounded-lg object-contain shadow-sm"/>
+        </div>
+      </div>
+    </div>, document.body);
+}
+
+/**
+ * Last check before the booking is sent: a short recap and a reminder that the details
+ * can't be edited afterwards. Stays open (showing progress) while the request runs.
+ */
+function ConfirmBookingDialog({ pet, service, when, processing, onCancel, onConfirm }) {
+    useEffect(() => {
+        const onKeyDown = (event) => event.key === "Escape" && !processing && onCancel();
+        window.addEventListener("keydown", onKeyDown);
+        return () => window.removeEventListener("keydown", onKeyDown);
+    }, [onCancel, processing]);
+
+    const rows = [
+        ["Pet", pet?.name],
+        ["Service", service],
+        ["Date", when?.toLocaleDateString(undefined, { weekday: "short", month: "long", day: "numeric", year: "numeric" })],
+        ["Time", when?.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })],
+        ["Down payment", peso.format(DOWN_PAYMENT)],
+    ];
+
+    return createPortal(<div className="paw-modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && !processing && onCancel()}>
+      <div role="alertdialog" aria-modal="true" aria-labelledby="confirm-booking-title" aria-describedby="confirm-booking-desc" className="paw-pet-modal w-[min(100%,440px)]">
+        <div className="paw-pet-modal-body flex flex-col gap-5">
+          <div className="flex flex-col items-center gap-3 text-center">
+            <span className="grid size-12 place-items-center rounded-full bg-[#fff7e8] text-[#c27800]" aria-hidden="true">
+              <svg className="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 15l2 2 4-4" strokeLinecap="round" strokeLinejoin="round"/></svg>
+            </span>
+            <div>
+              <h2 id="confirm-booking-title" className="text-lg font-extrabold text-[#1a0a3c]">Ready to book this visit?</h2>
+              <p id="confirm-booking-desc" className="mt-1 text-sm leading-relaxed text-gray-500">
+                Please double-check the details below. Once booked, you <strong className="text-[#1a0a3c]">won't be able to edit them</strong>. To reschedule, contact the clinic at least 24 hours before your visit.
+              </p>
+            </div>
+          </div>
+
+          <dl className="divide-y divide-gray-100 rounded-xl border border-gray-200 text-sm">
+            {rows.map(([label, value]) => (<div key={label} className="flex items-baseline justify-between gap-4 px-4 py-2.5">
+                <dt className="flex-none text-gray-500">{label}</dt>
+                <dd className="min-w-0 truncate text-right font-semibold text-[#1a0a3c]">{value || "—"}</dd>
+              </div>))}
+          </dl>
+
+          <div className="flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
+            <button type="button" onClick={onCancel} disabled={processing} autoFocus className="min-h-11 cursor-pointer rounded-full border-2 border-gray-300 px-6 text-sm font-bold text-gray-600 transition-colors hover:enabled:border-paw-blue hover:enabled:bg-paw-blue-soft hover:enabled:text-paw-blue focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#ffbb50] disabled:cursor-not-allowed disabled:opacity-50">
+              Go back and check
+            </button>
+            <button type="button" onClick={onConfirm} disabled={processing} aria-busy={processing} className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-paw-blue px-6 text-sm font-bold text-white shadow-[0_10px_22px_-10px_rgb(25_4_63/0.7)] transition-[background-color,scale] duration-150 hover:enabled:bg-paw-blue-dark active:enabled:scale-[0.97] motion-reduce:active:enabled:scale-100 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#ffbb50] disabled:cursor-progress disabled:opacity-80">
+              {processing && <span className="size-4 animate-spin rounded-full border-2 border-white/35 border-t-[#ffbb50]" aria-hidden="true"/>}
+              {processing ? "Booking…" : "Yes, book it"}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>, document.body);
+}
+
 /**
  * Booking step 5: review everything before submitting. A "ticket" with the visit,
  * detail cards (each with Edit → jump back to that step), and what happens next.
@@ -61,7 +149,42 @@ function AppointmentStep5({ owner, pets = [], data, processing, onBack, onDone, 
     const proof = data.proof_of_down_payment;
     const edit = (step) => (onEdit ? () => onEdit(step) : undefined);
 
+    // Local URL for viewing the uploaded receipt (image → preview dialog, PDF → new tab).
+    const [proofUrl, setProofUrl] = useState(null);
+    const [previewOpen, setPreviewOpen] = useState(false);
+    const [confirmOpen, setConfirmOpen] = useState(false);
+    // If the request finishes but this screen is still shown (e.g. a server error with no
+    // step to jump to), close the dialog so the user isn't stuck in it.
+    const wasProcessing = useRef(false);
+    useEffect(() => {
+        if (wasProcessing.current && !processing) setConfirmOpen(false);
+        wasProcessing.current = processing;
+    }, [processing]);
+    useEffect(() => {
+        if (!(proof instanceof Blob)) {
+            setProofUrl(null);
+            return undefined;
+        }
+        const url = URL.createObjectURL(proof);
+        setProofUrl(url);
+        return () => URL.revokeObjectURL(url);
+    }, [proof]);
+    const proofIsImage = proof?.type?.startsWith("image/");
+    const proofLinkClass = "group inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded text-left text-paw-blue underline decoration-paw-blue/30 underline-offset-2 transition-colors hover:decoration-paw-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffbb50]";
+    const proofLabel = proof && (<>
+        <span className="flex-none text-[#3b0f8c]">{Icon.file}</span>
+        <span className="truncate">{proof.name}</span>
+        <span className="flex-none text-xs font-normal text-gray-400 no-underline">({formatSize(proof.size)})</span>
+      </>);
+    const proofValue = !proof ? null : !proofUrl ? (<span className="inline-flex max-w-full items-center gap-1.5">{proofLabel}</span>) : proofIsImage ? (<button type="button" onClick={() => setPreviewOpen(true)} className={proofLinkClass} title="View uploaded receipt">
+        {proofLabel}
+      </button>) : (<a href={proofUrl} target="_blank" rel="noopener noreferrer" className={proofLinkClass} title="Open uploaded receipt in a new tab">
+        {proofLabel}
+      </a>);
+
     return (<div className="flex flex-col gap-5">
+      {previewOpen && proofUrl && proofIsImage && <ProofPreview file={proof} url={proofUrl} onClose={() => setPreviewOpen(false)}/>}
+      {confirmOpen && <ConfirmBookingDialog pet={pet} service={data.service_type} when={when} processing={processing} onCancel={() => setConfirmOpen(false)} onConfirm={onDone}/>}
       {/* Ticket: the visit at a glance */}
       <section className={`relative overflow-hidden rounded-2xl bg-[#19043f] p-5 text-white sm:p-6 ${ENTER}`} style={delay(0)}>
         <div className="pointer-events-none absolute -top-16 -right-10 size-48 rounded-full bg-[radial-gradient(closest-side,rgb(255_187_80/0.28),transparent)]" aria-hidden="true"/>
@@ -118,9 +241,10 @@ function AppointmentStep5({ owner, pets = [], data, processing, onBack, onDone, 
           </div>
           <Details rows={[
             ["Reference number", data.reference_number && <span className="font-mono tracking-wide">{data.reference_number}</span>, true],
-            ["Proof of payment", proof && <span className="inline-flex max-w-full items-center gap-1.5"><span className="flex-none text-[#3b0f8c]">{Icon.file}</span><span className="truncate">{proof.name}</span></span>, true],
+            ["Proof of payment", proofValue, true],
         ]}/>
-          <p className="text-xs leading-relaxed text-gray-500">Non-refundable and deducted from your total service fee.</p>
+          {proofUrl && <p className="-mt-2 text-xs text-gray-500">Tap the file to check it before confirming.</p>}
+          <p className="text-xs leading-relaxed text-gray-500">Deducted from your total service fee. Non-refundable unless the clinic or its staff is at fault.</p>
         </Card>
       </div>
 
@@ -147,7 +271,7 @@ function AppointmentStep5({ owner, pets = [], data, processing, onBack, onDone, 
         <button type="button" onClick={onBack} className="cursor-pointer rounded-full border-2 border-gray-300 px-6 py-2.5 text-sm font-bold text-gray-600 transition-[background-color,scale] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-gray-50 active:scale-[0.97] motion-reduce:active:scale-100">
           Back
         </button>
-        <button type="button" onClick={onDone} disabled={processing} aria-busy={processing} className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-full bg-paw-blue px-8 py-3 text-sm font-bold text-white shadow-[0_10px_22px_-10px_rgb(25_4_63/0.7)] transition-[background-color,scale] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:enabled:bg-paw-blue-dark active:enabled:scale-[0.97] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#ffbb50] disabled:cursor-progress disabled:opacity-80 motion-reduce:active:enabled:scale-100">
+        <button type="button" onClick={() => setConfirmOpen(true)} disabled={processing} aria-busy={processing} className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-full bg-paw-blue px-8 py-3 text-sm font-bold text-white shadow-[0_10px_22px_-10px_rgb(25_4_63/0.7)] transition-[background-color,scale] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:enabled:bg-paw-blue-dark active:enabled:scale-[0.97] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#ffbb50] disabled:cursor-progress disabled:opacity-80 motion-reduce:active:enabled:scale-100">
           {processing && <span className="size-4 animate-spin rounded-full border-2 border-white/35 border-t-[#ffbb50]" aria-hidden="true"/>}
           {processing ? "Booking…" : "Confirm booking"}
         </button>

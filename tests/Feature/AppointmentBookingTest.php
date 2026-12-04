@@ -117,6 +117,25 @@ class AppointmentBookingTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_reused_reference_number_gets_a_helpful_message(): void
+    {
+        $customer = $this->makeUser('customer');
+        $data = $this->bookingData($this->makePet($customer));
+        $this->makeAppointment(['reference_number' => $data['reference_number']]);
+
+        $this->actingAs($customer)
+            ->post(route('appointments.store'), $data)
+            ->assertSessionHasErrors(['reference_number' => 'This reference number has already been used for a booking. If you just booked, check My Appointments, it may have already gone through.']);
+    }
+
+    public function test_proof_size_limit_never_exceeds_php_upload_limit(): void
+    {
+        $limitKb = \App\Http\Requests\StoreAppointmentRequest::proofMaxKb();
+
+        $this->assertLessThanOrEqual(5120, $limitKb);
+        $this->assertLessThanOrEqual(\Illuminate\Http\UploadedFile::getMaxFilesize() / 1024, $limitKb);
+    }
+
     public function test_booking_requires_proof_of_down_payment(): void
     {
         $customer = $this->makeUser('customer');

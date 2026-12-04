@@ -1,5 +1,5 @@
 import { useForm, usePage } from "@inertiajs/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import AppointmentStepIndicator from "./AppointmentStepIndicator";
 import AppointmentStep1 from "./AppointmentStep1";
 import AppointmentStep3 from "./AppointmentStep3";
@@ -29,8 +29,27 @@ function AppointmentWizard({ owner, pets, onBack, onSuccess }) {
         terms_accepted: false,
         reference_number: "",
         ...(draft?.data ?? {}),
+        // Default the authorized representative to the owner; a name typed earlier (kept in
+        // the draft) wins, only blank fields are filled.
+        ar_first_name: draft?.data?.ar_first_name || owner?.first_name || "",
+        ar_last_name: draft?.data?.ar_last_name || owner?.last_name || "",
         proof_of_down_payment: null,
     });
+
+    // On a step change, bring the card's top back into view if the user had scrolled past it
+    // (on phones "Next" sits far below the step indicator).
+    const cardRef = useRef(null);
+    const firstStep = useRef(true);
+    useEffect(() => {
+        if (firstStep.current) {
+            firstStep.current = false;
+            return;
+        }
+        const card = cardRef.current;
+        if (!card || card.getBoundingClientRect().top >= 0) return;
+        const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+        card.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    }, [step]);
 
     // Save the wizard's place on every change (everything except the uploaded file).
     useEffect(() => {
@@ -123,6 +142,13 @@ function AppointmentWizard({ owner, pets, onBack, onSuccess }) {
             return;
         }
 
+        // Flag the saved draft as sent. If the page fully reloads before onSuccess runs
+        // (e.g. a new build was deployed), the dashboard can tell the booking went through
+        // and won't reopen the wizard with an already-used reference number.
+        const draftData = { ...form.data };
+        delete draftData.proof_of_down_payment;
+        writeBookingDraft(userId, { open: true, flow: FLOW_VERSION, step, data: draftData, submitting: true });
+
         form.transform((data) => ({
             ...data,
             app_date_time: `${data.selected_date}T${data.selected_time}`,
@@ -154,16 +180,15 @@ function AppointmentWizard({ owner, pets, onBack, onSuccess }) {
       </div>
 
       {/* Card */}
-      <div className="paw-appointment-card bg-white rounded-2xl border border-purple-200 p-8 shadow-sm">
-        <h1 className="text-2xl font-extrabold text-[#1a0a3c] mb-1">
-          Make an Appointment
-        </h1>
-        <p className="text-sm text-gray-500 mb-6">
-          Book a visit for your pet in simple steps.
-        </p>
+      <div ref={cardRef} className="paw-appointment-card scroll-mt-4 bg-white rounded-2xl border border-paw-blue/15 p-8 shadow-sm">
+        <header className="mb-6">
+          <h1 className="text-xl font-extrabold leading-tight text-[#1a0a3c] sm:text-2xl">Make an Appointment</h1>
+          <p className="text-sm text-gray-500">Book a visit for your pet in a few simple steps.</p>
+        </header>
         <div className="border-t border-gray-100 pt-6">
-          <AppointmentStepIndicator current={step}/>
-          <div className="border-t border-gray-100 pt-6">
+          <AppointmentStepIndicator current={step} onSelect={goTo}/>
+          {/* Keyed by step so each step fades in when it opens. */}
+          <div key={step} className="paw-reveal border-t border-gray-100 pt-6">
             {step === 0 && <AppointmentStep1 owner={owner} pets={pets} data={form.data} setData={setData} errors={form.errors} onNext={validateOwner} onCancel={onBack}/>}
             {step === 1 && <AppointmentStep3 data={form.data} setData={setData} errors={form.errors} onNext={validateAppointmentDetails} onBack={back}/>}
             {step === 2 && <AppointmentStep4 data={form.data} setData={setData} errors={form.errors} onNext={validatePayment} onBack={back}/>}
