@@ -6,11 +6,25 @@ const fields = [
     { name: "petName", label: "Pet name", placeholder: "e.g. Milo", required: true, autoComplete: "off" },
     { name: "species", label: "Species", placeholder: "Select species", options: ["Dog", "Cat"], required: true },
     { name: "breed", label: "Breed", placeholder: "e.g. Aspin", required: true },
-    { name: "dateOfBirth", label: "Date of birth", type: "date" },
-    { name: "age", label: "Age", placeholder: "Calculated from date of birth", readOnly: true },
-    { name: "sex", label: "Sex", placeholder: "Select sex", options: ["Male", "Female"] },
-    { name: "weight", label: "Weight", placeholder: "kg", type: "number", min: "0", step: "0.01", suffix: "kg" },
+    { name: "dateOfBirth", label: "Date of birth", type: "date", required: true, hint: "Not sure of the exact birthday? An estimated date is fine." },
+    { name: "sex", label: "Sex", placeholder: "Select sex", options: ["Male", "Female"], required: true },
+    { name: "weight", label: "Weight", placeholder: "kg", type: "number", min: "0.01", step: "0.01", suffix: "kg", required: true, hint: "Not sure of the exact weight? An estimate is fine. The clinic will weigh your pet during the visit." },
 ];
+
+/** Small "i" icon that shows a hint bubble on hover or keyboard focus. */
+function HintIcon({ id, text }) {
+    return (
+        <span className="group relative inline-flex align-middle">
+            <button type="button" aria-describedby={id} aria-label="More info" className="ml-1.5 grid size-4 place-items-center rounded-full text-slate-400 transition-colors hover:text-paw-blue focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-400">
+                <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01" strokeLinecap="round"/></svg>
+            </button>
+            <span id={id} role="tooltip" className="pointer-events-none invisible absolute bottom-full left-1/2 z-20 mb-2 w-56 -translate-x-1/2 translate-y-1 rounded-lg bg-[#19043f] px-3 py-2 text-xs font-medium leading-snug text-white opacity-0 shadow-lg transition-[opacity,translate] duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">
+                {text}
+                <span className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-[#19043f]" aria-hidden="true"/>
+            </span>
+        </span>
+    );
+}
 
 function AddPetModal({ onClose }) {
     const form = useForm({
@@ -113,17 +127,19 @@ function AddPetModal({ onClose }) {
                             <span className="text-xs text-slate-400">* required</span>
                         </div>
                         <div className="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-6">
-                            {fields.map((field, index) => (
-                                <div key={field.name} className={index < 4 ? "sm:col-span-3" : "sm:col-span-2"}>
-                                    <label className="mb-1.5 block text-sm font-semibold text-slate-700" htmlFor={`new-pet-${field.name}`}>
-                                        {field.label}{field.required && <span className="ml-1 text-red-500">*</span>}
-                                    </label>
+                            {fields.map((field) => (
+                                <div key={field.name} className="sm:col-span-3">
+                                    <div className="mb-1.5 flex items-center">
+                                        <label className="text-sm font-semibold text-slate-700" htmlFor={`new-pet-${field.name}`}>
+                                            {field.label}{field.required && <span className="ml-1 text-red-500">*</span>}
+                                        </label>
+                                        {field.hint && <HintIcon id={`new-pet-${field.name}-hint`} text={field.hint}/>}
+                                    </div>
                                     <div className="relative">
                                         {field.options ? <select
                                             id={`new-pet-${field.name}`}
                                             className={fieldClass(field.name)}
-                                            // Age box shows months under a year ("7 months"); form data keeps whole years for the server.
-                                            value={field.name === "age" ? (formatPetAge({ dateOfBirth: form.data.dateOfBirth }, { suffix: false }) ?? "") : form.data[field.name]}
+                                            value={form.data[field.name]}
                                             onChange={(event) => { form.setData(field.name, event.target.value); form.clearErrors(field.name); }}
                                             required={field.required}
                                             aria-invalid={Boolean(form.errors[field.name])}
@@ -146,7 +162,6 @@ function AddPetModal({ onClose }) {
                                             maxLength={field.type === "text" || !field.type ? 50 : undefined}
                                             min={field.min}
                                             step={field.step}
-                                            readOnly={field.readOnly}
                                             max={field.type === "date" ? todayDate() : undefined}
                                             required={field.required}
                                             aria-invalid={Boolean(form.errors[field.name])}
@@ -154,7 +169,11 @@ function AddPetModal({ onClose }) {
                                         />}
                                         {field.suffix && <span className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-sm text-slate-400">{field.suffix}</span>}
                                     </div>
-                                    {form.errors[field.name] && <p id={`new-pet-${field.name}-error`} className="mt-1.5 text-xs font-medium text-red-600">{form.errors[field.name]}</p>}
+                                    {/* Age is worked out from the birthday (form data keeps whole years for the server). */}
+                                    {field.name === "dateOfBirth" && form.data.dateOfBirth && !form.errors.dateOfBirth && (
+                                        <p className="mt-1.5 text-xs text-slate-500">Age: <span className="font-semibold text-slate-700">{formatPetAge({ dateOfBirth: form.data.dateOfBirth }, { suffix: false }) ?? "Less than a month"}</span></p>
+                                    )}
+                                    {(form.errors[field.name] || (field.name === "dateOfBirth" && form.errors.age)) && <p id={`new-pet-${field.name}-error`} className="mt-1.5 text-xs font-medium text-red-600">{form.errors[field.name] || form.errors.age}</p>}
                                 </div>
                             ))}
                         </div>

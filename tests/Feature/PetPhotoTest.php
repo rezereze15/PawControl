@@ -42,6 +42,9 @@ class PetPhotoTest extends TestCase
                 'petName' => 'Milo',
                 'species' => 'Dog',
                 'breed' => 'Aspin',
+                'sex' => 'Male',
+                'dateOfBirth' => '2024-01-15',
+                'weight' => 8.5,
                 'photo' => $this->png('milo.png'),
             ])
             ->assertSessionHasNoErrors();
@@ -60,7 +63,7 @@ class PetPhotoTest extends TestCase
     public function test_adding_a_pet_without_a_photo_does_not_touch_storage(): void
     {
         $this->actingAs($this->makeUser('customer'))
-            ->post(route('pets.store'), ['petName' => 'Milo', 'species' => 'Dog', 'breed' => 'Aspin'])
+            ->post(route('pets.store'), ['petName' => 'Milo', 'species' => 'Dog', 'breed' => 'Aspin', 'sex' => 'Male', 'dateOfBirth' => '2024-01-15', 'weight' => 8.5])
             ->assertSessionHasNoErrors();
 
         $this->assertNull(Pet::firstOrFail()->photo_path);
@@ -104,6 +107,9 @@ class PetPhotoTest extends TestCase
             'petName' => 'Milo',
             'species' => 'Dog',
             'breed' => 'Aspin',
+                'sex' => 'Male',
+                'dateOfBirth' => '2024-01-15',
+                'weight' => 8.5,
             'petOwnerID' => $owner->id,
             ...$attributes,
         ]);
