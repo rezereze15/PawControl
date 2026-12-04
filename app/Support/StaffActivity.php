@@ -10,7 +10,7 @@ use App\Models\User;
 use Carbon\CarbonInterface;
 
 /**
- * "Who did what" for the admin's Staff Activity page (accountability).
+ * "Who did what" for the clinic owner's Staff Activity page (accountability).
  *
  * Read-only: everything here is already recorded when staff work, e.g.
  *  - billings.paid_by            the clerk who processed the payment
@@ -27,7 +27,7 @@ class StaffActivity
     private const CLINIC_TIMEZONE = 'Asia/Manila';
 
     /** @return array<string, mixed> */
-    public static function forAdmin(): array
+    public static function forOwner(): array
     {
         return [
             'staff' => self::staff(),

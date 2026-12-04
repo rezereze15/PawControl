@@ -525,7 +525,7 @@ class DashboardController extends Controller
             'petRecords' => fn () => $this->ownerPetRecords(),
             'salesReport' => fn () => SalesReport::build($period),
             // Who processed payments, handled pets and reviewed bookings (Staff Activity page).
-            'staffActivity' => fn () => StaffActivity::forAdmin(),
+            'staffActivity' => fn () => StaffActivity::forOwner(),
         ];
     }
 
@@ -552,8 +552,6 @@ class DashboardController extends Controller
         $roleCounts = $roles->mapWithKeys(fn (Role $role) => [$role->roleName => (int) $role->users_count]);
 
         return [
-            // Who processed payments, handled pets and reviewed bookings (Staff Activity page).
-            'staffActivity' => StaffActivity::forAdmin(),
             'adminStats' => [
                 'totalUsers' => (int) $roleCounts->sum(),
                 ...$this->countsInOneQuery([

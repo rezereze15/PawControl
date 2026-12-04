@@ -159,7 +159,7 @@ function RoleDashboard({ role = 'customer', username: authenticatedUsername, own
     const username = authenticatedUsername || profiles[role] || profiles.customer;
     const logout = () => router.post('/logout');
     if (role === 'admin')
-        return <AdminDashboard username={username} onLogout={logout} profile={profile} stats={adminStats} usersByRole={usersByRole} recentUsers={recentUsers} lowStockSupplies={lowStockSupplies} services={services} supplies={supplies} supplyOptions={supplyOptions} managedUsers={managedUsers} roles={roles} staffActivity={staffActivity} flash={flash}/>;
+        return <AdminDashboard username={username} onLogout={logout} profile={profile} stats={adminStats} usersByRole={usersByRole} recentUsers={recentUsers} lowStockSupplies={lowStockSupplies} services={services} supplies={supplies} supplyOptions={supplyOptions} managedUsers={managedUsers} roles={roles} flash={flash}/>;
     if (role === 'clerk')
         return <ClerkDashboard username={username} onLogout={logout} profile={profile} upcomingAppointments={upcomingAppointments} clerkHome={clerkHome} patientRecords={patientRecords} billings={billings} flash={flash} errors={errors}/>;
     if (role === 'veterinarian')
