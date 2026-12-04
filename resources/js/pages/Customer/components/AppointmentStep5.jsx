@@ -10,7 +10,7 @@ const ENTER = "transition-[opacity,translate] duration-300 ease-[cubic-bezier(0.
 const delay = (ms) => ({ transitionDelay: `${ms}ms` });
 
 /** Wizard step indexes, for the "Edit" links. */
-const STEP = { owner: 0, pet: 1, schedule: 2, payment: 3 };
+const STEP = { owner: 0, pet: 0, schedule: 1, payment: 2 };
 
 function Value({ children }) {
     return children ? <span className="font-semibold text-[#1a0a3c]">{children}</span> : <span className="text-gray-400">Not provided</span>;

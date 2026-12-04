@@ -2,21 +2,22 @@ import { useForm, usePage } from "@inertiajs/react";
 import { useEffect, useState } from "react";
 import AppointmentStepIndicator from "./AppointmentStepIndicator";
 import AppointmentStep1 from "./AppointmentStep1";
-import AppointmentStep2 from "./AppointmentStep2";
 import AppointmentStep3 from "./AppointmentStep3";
 import AppointmentStep4 from "./AppointmentStep4";
 import AppointmentStep5 from "./AppointmentStep5";
 import { useAppointmentWizard } from "../hooks/useAppointmentWizard";
 import { readBookingDraft, writeBookingDraft } from "../hooks/bookingDraft";
 
-// Steps: 0 owner, 1 pet, 2 date & service, 3 payment (proof upload), 4 review.
-const PAYMENT_STEP = 3;
+// Steps: 0 owner & pet, 1 date & service, 2 payment (proof upload), 3 review.
+const PAYMENT_STEP = 2;
+// Bump when the step order changes, so an older saved draft never resumes on the wrong step.
+const FLOW_VERSION = 2;
 function AppointmentWizard({ owner, pets, onBack, onSuccess }) {
     const userId = usePage().props.auth?.user?.id;
     // Resume a draft saved before a full page reload (see bookingDraft.js). The proof file
     // can't be saved, so never resume past the payment step.
     const [draft] = useState(() => readBookingDraft(userId));
-    const { step, next, back, goTo } = useAppointmentWizard(Math.min(draft?.step ?? 0, PAYMENT_STEP));
+    const { step, next, back, goTo } = useAppointmentWizard(draft?.flow === FLOW_VERSION ? Math.min(draft.step ?? 0, PAYMENT_STEP) : 0);
     const form = useForm({
         ar_first_name: "",
         ar_last_name: "",
@@ -35,7 +36,7 @@ function AppointmentWizard({ owner, pets, onBack, onSuccess }) {
     useEffect(() => {
         const data = { ...form.data };
         delete data.proof_of_down_payment;
-        writeBookingDraft(userId, { open: true, step, data });
+        writeBookingDraft(userId, { open: true, flow: FLOW_VERSION, step, data });
     }, [userId, step, form.data]);
     const setData = (field, value) => {
         form.setData(field, value);
@@ -56,6 +57,13 @@ function AppointmentWizard({ owner, pets, onBack, onSuccess }) {
             valid = false;
         } else {
             form.clearErrors("ar_last_name");
+        }
+
+        if (!form.data.pet_id) {
+            form.setError("pet_id", "Please select a pet.");
+            valid = false;
+        } else {
+            form.clearErrors("pet_id");
         }
 
         if (valid) next();
@@ -111,7 +119,7 @@ function AppointmentWizard({ owner, pets, onBack, onSuccess }) {
     const submit = () => {
         if (!form.data.selected_date || !form.data.selected_time) {
             form.setError("app_date_time", "Please select an appointment date and time.");
-            goTo(2);
+            goTo(1);
             return;
         }
 
@@ -123,10 +131,9 @@ function AppointmentWizard({ owner, pets, onBack, onSuccess }) {
             forceFormData: true,
             onSuccess,
             onError: (errors) => {
-                if (errors.ar_first_name || errors.ar_last_name) goTo(0);
-                else if (errors.pet_id) goTo(1);
-                else if (errors.app_date_time || errors.service_type || errors.notes) goTo(2);
-                else if (errors.terms_accepted || errors.reference_number || errors.proof_of_down_payment) goTo(3);
+                if (errors.ar_first_name || errors.ar_last_name || errors.pet_id) goTo(0);
+                else if (errors.app_date_time || errors.service_type || errors.notes) goTo(1);
+                else if (errors.terms_accepted || errors.reference_number || errors.proof_of_down_payment) goTo(2);
             },
         });
     };
@@ -155,11 +162,10 @@ function AppointmentWizard({ owner, pets, onBack, onSuccess }) {
         <div className="border-t border-gray-100 pt-6">
           <AppointmentStepIndicator current={step}/>
           <div className="border-t border-gray-100 pt-6">
-            {step === 0 && <AppointmentStep1 owner={owner} data={form.data} setData={setData} errors={form.errors} onNext={validateOwner} onCancel={onBack}/>}
-            {step === 1 && <AppointmentStep2 pets={pets} selectedPetId={form.data.pet_id} onSelectPet={(id) => setData("pet_id", id)} onNext={next} onBack={back}/>}
-            {step === 2 && <AppointmentStep3 data={form.data} setData={setData} errors={form.errors} onNext={validateAppointmentDetails} onBack={back}/>}
-            {step === 3 && <AppointmentStep4 data={form.data} setData={setData} errors={form.errors} onNext={validatePayment} onBack={back}/>}
-            {step === 4 && <AppointmentStep5 owner={owner} pets={pets} data={form.data} processing={form.processing} onBack={back} onDone={submit} onEdit={goTo}/>}
+            {step === 0 && <AppointmentStep1 owner={owner} pets={pets} data={form.data} setData={setData} errors={form.errors} onNext={validateOwner} onCancel={onBack}/>}
+            {step === 1 && <AppointmentStep3 data={form.data} setData={setData} errors={form.errors} onNext={validateAppointmentDetails} onBack={back}/>}
+            {step === 2 && <AppointmentStep4 data={form.data} setData={setData} errors={form.errors} onNext={validatePayment} onBack={back}/>}
+            {step === 3 && <AppointmentStep5 owner={owner} pets={pets} data={form.data} processing={form.processing} onBack={back} onDone={submit} onEdit={goTo}/>}
           </div>
         </div>
       </div>

@@ -1,6 +1,5 @@
 export const APPT_STEPS = [
-    "Owner Details",
-    "Animal Signalment",
+    "Owner Details & Animal Signalment",
     "Select the Date & Service",
     "Payment",
     "Summary",

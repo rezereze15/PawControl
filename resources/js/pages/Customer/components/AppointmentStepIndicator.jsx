@@ -1,8 +1,8 @@
 import { APPT_STEPS } from "./appointmentConstants";
 
 /**
- * Wizard progress. Phones: numbered circles only, plus "Step 3 of 5 · <label>" below
- * (five labels don't fit side by side). From 640px up the labels sit under each circle.
+ * Wizard progress. Phones: numbered circles only, plus "Step 2 of 4 · <label>" below
+ * (the labels don't fit side by side). From 640px up the labels sit under each circle.
  */
 function AppointmentStepIndicator({ current }) {
     return (<div className="mb-6 sm:mb-8">
@@ -19,7 +19,7 @@ function AppointmentStepIndicator({ current }) {
                   </svg>) : (i + 1)}
                 <span className="sr-only">{label}{done ? " (done)" : ""}</span>
               </div>
-              <span className={`mt-2 hidden max-w-[88px] text-center text-xs sm:block ${active ? "font-bold text-[#1a0a3c]" : "text-gray-500"}`} aria-hidden="true">
+              <span className={`mt-2 hidden max-w-[128px] text-center text-xs sm:block ${active ? "font-bold text-[#1a0a3c]" : "text-gray-500"}`} aria-hidden="true">
                 {label}
               </span>
             </div>
