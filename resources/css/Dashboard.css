@@ -657,8 +657,12 @@
 .paw-dialog-in { animation: paw-modal-in .22s cubic-bezier(.2,.8,.2,1) both; }
 @keyframes paw-pop-in { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: scale(1); } }
 @keyframes paw-reveal-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+/* Loading skeleton (Components/Skeleton.jsx): a soft light sweep across a grey block. */
+.paw-skeleton { background: linear-gradient(90deg, #eceef3 0%, #eceef3 35%, #f7f8fb 50%, #eceef3 65%, #eceef3 100%); background-size: 300% 100%; animation: paw-shimmer 1.6s ease-in-out infinite; }
+@keyframes paw-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
 @media (prefers-reduced-motion: reduce) {
   .paw-pop, .paw-reveal, .paw-dialog-in { animation: paw-fade-in 150ms ease-out both; }
+  .paw-skeleton { animation: none; background: #eceef3; }
 }
 @media print {
   .paw-overlay-in, .paw-dialog-in { animation: none; }

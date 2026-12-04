@@ -3,6 +3,7 @@ import { usePage } from "@inertiajs/react";
 import { useAppointmentSchedule } from "../hooks/useAppointmentSchedule";
 import { ALL_TIMES } from "./appointmentConstants";
 import AppointmentWizardNav from "./AppointmentWizardNav";
+import Skeleton from "@/Components/Skeleton";
 
 // Formats "1500.00" as "₱1,500.00".
 const peso = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" });
@@ -119,10 +120,7 @@ function AppointmentStep3({ data, setData, errors, onNext, onBack }) {
         <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] md:gap-5">
           {/* Calendar */}
           <div className="relative min-w-0 rounded-xl border border-gray-200 p-3 sm:p-4">
-            <PanelTitle n={2} aside={availabilityLoading && (<span className="flex items-center gap-1.5 text-xs text-gray-500">
-                  <span className="size-3 animate-spin rounded-full border-2 border-gray-300 border-t-paw-blue" aria-hidden="true"/>
-                  Checking…
-                </span>)}>
+            <PanelTitle n={2} aside={availabilityLoading && <span className="text-xs text-gray-400" role="status">Checking availability…</span>}>
               Pick a date <span className="text-red-500">*</span>
             </PanelTitle>
             <div className="mb-2 flex items-center justify-between">
@@ -134,7 +132,7 @@ function AppointmentStep3({ data, setData, errors, onNext, onBack }) {
                 <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><path d="M9 18l6-6-6-6" strokeLinecap="round" strokeLinejoin="round"/></svg>
               </button>
             </div>
-            <div className={`grid grid-cols-7 gap-y-1 text-center transition-opacity duration-200 ${availabilityLoading ? "opacity-60" : ""}`}>
+            <div className="grid grid-cols-7 gap-y-1 text-center" aria-busy={availabilityLoading}>
               {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (<div key={d} className="py-1 text-[11px] font-semibold uppercase tracking-wide text-gray-400">
                   <span className="sm:hidden">{d[0]}</span><span className="hidden sm:inline">{d}</span>
                 </div>))}
@@ -146,6 +144,7 @@ function AppointmentStep3({ data, setData, errors, onNext, onBack }) {
                 const selected = day && dateValue === data.selected_date;
                 const isToday = dateValue === todayValue;
                 if (!day) return <span key={`${wi}-${di}`} aria-hidden="true"/>;
+                if (availabilityLoading) return <Skeleton key={`${wi}-${di}`} className="mx-auto aspect-square w-full max-w-10 rounded-full"/>;
                 return (<button key={`${wi}-${di}`} type="button" disabled={disabled} aria-pressed={selected} aria-label={dateUnavailable ? `${dateValue}, fully booked` : isToday ? `${dateValue}, today` : dateValue} onClick={() => setData("selected_date", dateValue)} className={`relative mx-auto grid aspect-square w-full max-w-10 place-items-center rounded-full text-sm tabular-nums transition-[background-color,color,scale] duration-150 active:enabled:scale-90 motion-reduce:active:enabled:scale-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#ffbb50] ${selected
                     ? "bg-paw-blue font-bold text-white shadow-[0_6px_14px_-6px_rgb(25_4_63/0.7)]"
                     : disabled
@@ -166,8 +165,9 @@ function AppointmentStep3({ data, setData, errors, onNext, onBack }) {
             <div className="flex flex-col gap-4">
               {TIME_GROUPS.map(([group, times]) => (<div key={group} role="group" aria-label={`${group} times`}>
                   <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-gray-400">{group}</p>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-3 gap-2" aria-busy={availabilityLoading}>
                     {times.map((t) => {
+                        if (availabilityLoading) return <Skeleton key={t} className="h-10 rounded-lg"/>;
                         const active = data.selected_time === toTimeValue(t);
                         const unavailable = data.selected_date && isSlotUnavailable(data.selected_date, t);
                         return (<button key={t} type="button" disabled={availabilityLoading || availabilityError || unavailable} aria-pressed={active && !unavailable} aria-label={unavailable ? `${t}, unavailable` : t} onClick={() => setData("selected_time", toTimeValue(t))} className={`min-h-10 rounded-lg border-2 px-2 text-sm font-semibold tabular-nums transition-[background-color,border-color,color,scale] duration-150 active:enabled:scale-95 motion-reduce:active:enabled:scale-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#ffbb50] ${unavailable

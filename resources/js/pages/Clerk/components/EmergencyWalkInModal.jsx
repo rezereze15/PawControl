@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useForm } from "@inertiajs/react";
 import { PetAvatar } from "../../shared/dashboard/PetAvatar";
 import { formatPetAge } from "../../shared/dashboard/petAge";
+import Skeleton from "@/Components/Skeleton";
 
 const input = "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800 focus:border-[#3b0f8c] focus:outline-none focus:ring-1 focus:ring-[#3b0f8c]";
 const heading = "text-sm font-extrabold uppercase tracking-wide text-[#3b0f8c]";
@@ -106,10 +107,21 @@ function OwnerSearch({ selected, onSelect, error }) {
     return (<div>
       <input id="emergency-owner-search" type="search" className={input} value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => event.key === "Enter" && event.preventDefault()} placeholder="Search by name, email, username or phone…" autoComplete="off" autoFocus aria-describedby="emergency-owner-results"/>
       <div id="emergency-owner-results" aria-live="polite" className="mt-2">
-        {status === "loading" && <p className="text-xs text-gray-400">Searching…</p>}
+        {status === "loading" && (<div aria-busy="true">
+            <p className="sr-only" role="status">Searching…</p>
+            <ul className="divide-y divide-gray-100 rounded-xl border border-gray-200" aria-hidden="true">
+              {[0, 1, 2].map((i) => (<li key={i} className="flex items-center justify-between gap-3 px-4 py-3">
+                  <span className="flex flex-1 flex-col gap-1.5">
+                    <Skeleton className="h-3.5 w-2/5"/>
+                    <Skeleton className="h-3 w-3/5"/>
+                  </span>
+                  <Skeleton className="h-3 w-10"/>
+                </li>))}
+            </ul>
+          </div>)}
         {status === "error" && <p className="text-xs text-red-600">Could not search pet owners. Try again.</p>}
         {status === "done" && results.length === 0 && <p className="text-xs text-gray-500">No pet owner account matches “{search.trim()}”. If they have no account, go back and choose “Does not have an account”.</p>}
-        {results.length > 0 && (<ul className="max-h-48 divide-y divide-gray-100 overflow-y-auto rounded-xl border border-gray-200">
+        {status !== "loading" && results.length > 0 && (<ul className="max-h-48 divide-y divide-gray-100 overflow-y-auto rounded-xl border border-gray-200">
             {results.map((owner) => (<li key={owner.id}>
                 <button type="button" onClick={() => onSelect(owner)} className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-violet-50 focus:bg-violet-50 focus:outline-none">
                   <span className="min-w-0">
@@ -160,13 +172,20 @@ function PetPicker({ ownerId, petType, petId, onSelectPet, onAddNew, error }) {
 
     return (<div className="flex flex-col gap-3">
       <div aria-live="polite">
-        {status === "loading" && <p className="text-xs text-gray-400">Loading pets…</p>}
+        {status === "loading" && <p className="sr-only" role="status">Loading pets…</p>}
         {status === "error" && (<p className="text-xs text-red-600">
             Could not load this owner&apos;s pets. <button type="button" onClick={retry} className="font-semibold underline">Try again</button>
           </p>)}
         {status === "done" && pets.length === 0 && <p className="text-xs text-gray-500">This owner has no registered pets yet. Add a new pet below.</p>}
       </div>
-      <div className="grid max-h-72 grid-cols-1 gap-3 overflow-y-auto p-0.5 sm:grid-cols-2">
+      <div className="grid max-h-72 grid-cols-1 gap-3 overflow-y-auto p-0.5 sm:grid-cols-2" aria-busy={status === "loading"}>
+        {status === "loading" && [0, 1].map((i) => (<div key={`skeleton-${i}`} className="flex items-center gap-3 rounded-xl border-2 border-gray-100 px-4 py-3" aria-hidden="true">
+            <Skeleton className="size-10 flex-none rounded-full"/>
+            <span className="flex flex-1 flex-col gap-1.5">
+              <Skeleton className="h-3.5 w-1/2"/>
+              <Skeleton className="h-3 w-4/5"/>
+            </span>
+          </div>))}
         {pets.map((pet) => {
             const active = petType === "existing" && petId === pet.id;
             return (<button key={pet.id} type="button" aria-pressed={active} onClick={() => onSelectPet(pet)} className={option(active)}>

@@ -5,6 +5,7 @@ import RevenueChart from "../components/sales/RevenueChart";
 import MoneyMix from "../components/sales/MoneyMix";
 import LatestPayments from "../components/sales/LatestPayments";
 import { CARD } from "../components/sales/salesFormat";
+import Skeleton from "@/Components/Skeleton";
 
 const PERIODS = [
     { id: "week", label: "This week" },
@@ -19,6 +20,43 @@ const TABS = [
     { id: "forecasts", label: "Forecasts", step: 3 },
     { id: "insights", label: "Clinic insights", step: 4 },
 ];
+
+/** Placeholder in the overview's shape while another period loads. */
+function OverviewSkeleton() {
+    return (<>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (<div key={i} className={`${CARD} flex flex-col gap-3`}>
+            <Skeleton className="h-3.5 w-24"/>
+            <Skeleton className="h-7 w-32"/>
+            <Skeleton className="h-3 w-20"/>
+          </div>))}
+      </div>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+        <div className={`${CARD} flex min-w-0 flex-col gap-4 lg:col-span-2`}>
+          <Skeleton className="h-4 w-36"/>
+          <Skeleton className="h-56 w-full rounded-xl"/>
+        </div>
+        <div className={`${CARD} flex flex-col items-center gap-4`}>
+          <Skeleton className="h-4 w-28 self-start"/>
+          <Skeleton className="size-40 rounded-full"/>
+          <div className="flex w-full flex-col gap-2">
+            {[0, 1, 2].map((i) => <Skeleton key={i} className="h-3 w-full"/>)}
+          </div>
+        </div>
+      </div>
+      <div className={`${CARD} flex flex-col gap-4`}>
+        <Skeleton className="h-4 w-32"/>
+        {[0, 1, 2, 3].map((i) => (<div key={i} className="flex items-center gap-3">
+            <Skeleton className="size-9 flex-none rounded-full"/>
+            <div className="flex flex-1 flex-col gap-1.5">
+              <Skeleton className="h-3.5 w-1/3"/>
+              <Skeleton className="h-3 w-1/4"/>
+            </div>
+            <Skeleton className="h-4 w-16"/>
+          </div>))}
+      </div>
+    </>);
+}
 
 /**
  * Clinic owner: Sales Reports, built from the real bills (DashboardController →
@@ -73,8 +111,10 @@ export default function SalesReports({ report }) {
         })}
       </div>
 
-      <div aria-busy={Boolean(loadingPeriod)} className={`flex flex-col gap-5 transition-opacity ${loadingPeriod ? "opacity-60" : ""}`}>
-        {tab === "overview" && (<>
+      <div aria-busy={Boolean(loadingPeriod)} className="flex flex-col gap-5">
+        {loadingPeriod && <p className="sr-only" role="status">Loading the report…</p>}
+        {tab === "overview" && loadingPeriod && <OverviewSkeleton/>}
+        {tab === "overview" && !loadingPeriod && (<>
             <KpiCards report={report}/>
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
               <div className="min-w-0 lg:col-span-2"><RevenueChart report={report}/></div>
