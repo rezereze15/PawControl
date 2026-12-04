@@ -66,6 +66,7 @@ final class SalesReport
             'services' => self::services($start, $now, $paid),
             'supplies' => self::suppliesUsed($start, $now),
             'forecast' => SalesForecast::build($now),
+            'insights' => SalesInsights::build($start, $now, $paid),
         ];
     }
 

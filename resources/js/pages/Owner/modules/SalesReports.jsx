@@ -8,6 +8,7 @@ import { CARD } from "../components/sales/salesFormat";
 import Skeleton from "@/Components/Skeleton";
 import ServicesTab, { ServicesSkeleton } from "../components/sales/ServicesTab";
 import ForecastsTab from "../components/sales/ForecastsTab";
+import InsightsTab, { InsightsSkeleton } from "../components/sales/InsightsTab";
 
 const PERIODS = [
     { id: "week", label: "This week" },
@@ -15,12 +16,11 @@ const PERIODS = [
     { id: "year", label: "This year" },
 ];
 
-// `step`: the Sales Reports build step that fills the tab in.
 const TABS = [
     { id: "overview", label: "Overview" },
     { id: "services", label: "Services & supplies" },
     { id: "forecasts", label: "Forecasts" },
-    { id: "insights", label: "Clinic insights", step: 4 },
+    { id: "insights", label: "Clinic insights" },
 ];
 
 /** Placeholder in the overview's shape while another period loads. */
@@ -83,7 +83,6 @@ export default function SalesReports({ report }) {
             onFinish: () => setLoadingPeriod(null),
         });
     };
-    const comingStep = TABS.find((item) => item.id === tab)?.step;
 
     return (<div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -128,11 +127,7 @@ export default function SalesReports({ report }) {
         {tab === "services" && (loadingPeriod ? <ServicesSkeleton/> : <ServicesTab report={report}/>)}
         {/* Forecasts don't depend on the period, so they stay on screen while it reloads. */}
         {tab === "forecasts" && <ForecastsTab forecast={report.forecast}/>}
-
-        {comingStep && (<div className={`${CARD} border-dashed py-10 text-center`}>
-            <p className="text-base font-bold text-[#1a0a3c]">{TABS.find((item) => item.id === tab).label}</p>
-            <p className="mt-1 text-sm text-gray-500">Wala pa for now hehe</p>
-          </div>)}
+        {tab === "insights" && (loadingPeriod ? <InsightsSkeleton/> : <InsightsTab report={report}/>)}
       </div>
     </div>);
 }

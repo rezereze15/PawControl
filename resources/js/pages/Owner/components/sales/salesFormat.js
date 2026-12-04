@@ -26,5 +26,12 @@ export function share(part, total) {
     return total > 0 ? Math.round((part / total) * 100) : 0;
 }
 
+/** "Dr. Ana" for a vet; names already titled ("Dr. Ana", "Doc Ana") are kept as they are. */
+export function doctor(name) {
+    const trimmed = String(name ?? "").trim();
+    if (!trimmed) return "Unnamed vet";
+    return /^(dr|doc)\.?\s/i.test(trimmed) ? trimmed : `Dr. ${trimmed}`;
+}
+
 /** The card style used by every box on the page. */
 export const CARD = "rounded-2xl border border-[#ece8f5] bg-white p-5 shadow-sm";
