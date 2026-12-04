@@ -68,6 +68,8 @@ function AddPetModal({ onClose }) {
         form.post("/pets", {
             forceFormData: true,
             preserveScroll: true,
+            // Only the pet list changed: skip reloading the rest of the dashboard.
+            only: ["pets", "flash"],
             onSuccess: onClose,
         });
     }

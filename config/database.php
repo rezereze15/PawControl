@@ -97,6 +97,11 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            // Reuse the connection between requests: opening a new one to Supabase costs
+            // ~600 ms (network + TLS) on every page load. Set DB_PERSISTENT=false to turn off.
+            'options' => extension_loaded('pdo_pgsql') ? [
+                PDO::ATTR_PERSISTENT => (bool) env('DB_PERSISTENT', true),
+            ] : [],
         ],
 
         'pgsql_direct' => [

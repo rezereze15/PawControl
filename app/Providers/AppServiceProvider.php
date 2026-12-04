@@ -2,9 +2,11 @@
 
 namespace App\Providers;
 
+use App\Models\Role;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Database\Events\MigrationsEnded;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -27,6 +29,9 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+
+        // Role names are cached between requests; a migration may recreate the roles table.
+        Event::listen(MigrationsEnded::class, fn () => Role::forgetCachedNames());
 
         // Record every successful sign-in (password or Google) for the admin's user list.
         Event::listen(Login::class, function (Login $event): void {

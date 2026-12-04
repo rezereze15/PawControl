@@ -24,6 +24,8 @@ function PetDetailsModal({ pet, onClose }) {
         form.post(`/pets/${pet.id}/photo`, {
             forceFormData: true,
             preserveScroll: true,
+            // The photo shows on pets, appointments and records; nothing else needs reloading.
+            only: ["pets", "customerAppointments", "incomingAppointment", "medicalRecords", "flash"],
             onSuccess: onClose,
         });
     }

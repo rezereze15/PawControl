@@ -16,10 +16,13 @@ use App\Support\RegistrationRules;
 use App\Support\SalesReport;
 use App\Support\StaffActivity;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 use RuntimeException;
@@ -106,14 +109,23 @@ class DashboardController extends Controller
         ];
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * Each prop is wrapped in fn () so a save can reload only what it changed
+     * (e.g. `only: ['pets']` after adding a pet) instead of the whole dashboard.
+     *
+     * @return array<string, mixed>
+     */
     private function customerProps(User $user): array
     {
-        $appointments = Appointment::query()
-            ->with('pet')
-            ->where('user_id', $user->getAuthIdentifier())
-            ->orderBy('app_date_time')
-            ->get();
+        // Loaded once, by reference, and shared by the three appointment props below.
+        $loaded = null;
+        $appointments = function () use (&$loaded, $user): Collection {
+            return $loaded ??= Appointment::query()
+                ->with('pet')
+                ->where('user_id', $user->getAuthIdentifier())
+                ->orderBy('app_date_time')
+                ->get();
+        };
 
         $toArray = fn (Appointment $appointment) => [
             'id' => $appointment->id,
@@ -134,19 +146,21 @@ class DashboardController extends Controller
         $isUpcoming = fn (Appointment $appointment) => $appointment->app_date_time->greaterThanOrEqualTo(Appointment::clinicNow())
             && ! in_array($appointment->status, [Appointment::STATUS_REJECTED, Appointment::STATUS_CANCELLED], true);
 
-        $incoming = $appointments->first($isUpcoming);
-
         return [
             'owner' => $user->only(['name', 'phone', 'email', 'address']),
-            'customerAppointments' => $appointments->map($toArray)->values(),
+            'customerAppointments' => fn () => $appointments()->map($toArray)->values(),
             // Only records of pets this user owns (not every visit they booked).
-            'medicalRecords' => $this->medicalRecordsByPet(
+            'medicalRecords' => fn () => $this->medicalRecordsByPet(
                 MedicalRecord::query()->whereHas('pet', fn ($query) => $query->where('petOwnerID', $user->getAuthIdentifier())),
                 forPetOwner: true,
             ),
-            'incomingAppointment' => $incoming ? $toArray($incoming) : null,
-            'upcomingAppointmentCount' => $appointments->filter($isUpcoming)->count(),
-            'pets' => $user->pets()
+            'incomingAppointment' => function () use ($appointments, $isUpcoming, $toArray) {
+                $incoming = $appointments()->first($isUpcoming);
+
+                return $incoming ? $toArray($incoming) : null;
+            },
+            'upcomingAppointmentCount' => fn () => $appointments()->filter($isUpcoming)->count(),
+            'pets' => fn () => $user->pets()
                 ->get(['petID', 'petName', 'species', 'breed', 'age', 'sex', 'dateOfBirth', 'weight', 'photo_path'])
                 ->map(fn (Pet $pet) => [
                     'id' => $pet->petID,
@@ -160,7 +174,7 @@ class DashboardController extends Controller
                     'photoUrl' => $this->petPhotoUrl($pet),
                 ]),
             // Only active services can be booked (the admin's Manage Services page decides).
-            'bookableServices' => Service::query()
+            'bookableServices' => fn () => Service::query()
                 ->where('is_active', true)
                 ->orderBy('name')
                 ->get(['name', 'price'])
@@ -168,57 +182,65 @@ class DashboardController extends Controller
         ];
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * Lazy like customerProps(): accepting or rejecting reloads only the lists it changes.
+     *
+     * @return array<string, mixed>
+     */
     private function clerkProps(): array
     {
-        $appointments = Appointment::query()
-            ->with(['pet', 'user', 'reviewer:id,name', 'creator:id,name', 'medicalRecord:id,appointment_id,status'])
-            ->where('app_date_time', '>=', Appointment::clinicNow()->startOfDay())
-            ->where('status', '!=', Appointment::STATUS_CANCELLED)
-            ->orderBy('app_date_time')
-            ->get()
-            ->map(fn (Appointment $appointment) => [
-                'id' => $appointment->id,
-                'referenceNumber' => $appointment->reference_number,
-                'owner' => $appointment->ownerName(),
-                'phone' => $appointment->ownerPhone() ?? '',
-                'email' => $appointment->ownerEmail() ?? '',
-                'representative' => trim($appointment->ar_first_name.' '.$appointment->ar_last_name),
-                'pet' => $appointment->pet?->petName ?? 'Unknown pet',
-                'petId' => $appointment->pet_id,
-                'species' => $appointment->pet?->species,
-                'breed' => $appointment->pet?->breed,
-                'petAge' => $appointment->pet?->age,
-                'petDateOfBirth' => $appointment->pet?->dateOfBirth?->toDateString(),
-                'photo' => $this->petPhotoUrl($appointment->pet),
-                // Server-side day/time checks so "today"/"tomorrow" match the app clock.
-                'day' => $appointment->app_date_time->toDateString(),
-                'hasStarted' => $appointment->app_date_time->lessThanOrEqualTo(Appointment::clinicNow()),
-                'date' => $appointment->app_date_time->format('M j, Y'),
-                'time' => $appointment->app_date_time->format('g:i A'),
-                'startsAt' => $appointment->app_date_time->format(self::CLINIC_TIME),
-                'type' => $appointment->service_type ?? 'Appointment',
-                'notes' => $appointment->notes,
-                'status' => $appointment->status,
-                'rejectionReason' => $appointment->rejection_reason,
-                'reviewedBy' => $appointment->reviewer?->name,
-                'reviewedAt' => $appointment->reviewed_at?->toIso8601String(),
-                // Saved as the real moment it was sent; shown on the clinic's (Philippine) clock.
-                'reminderSentAt' => $appointment->reminder_sent_at?->timezone('Asia/Manila')->format('M j, Y, g:i A'),
-                'paymentAmount' => $appointment->is_emergency ? 0 : Appointment::DOWN_PAYMENT,
-                'proofUrl' => $appointment->proofUrl(),
-                'proofIsPdf' => $appointment->proofIsPdf(),
-                ...$this->emergencyFields($appointment),
-                ...$this->visitFields($appointment),
-                'createdBy' => $appointment->creator?->name,
-            ]);
+        // Loaded once, by reference, and shared by the list and the home cards.
+        $loaded = null;
+        $appointments = function () use (&$loaded): Collection {
+            return $loaded ??= Appointment::query()
+                ->with(['pet', 'user', 'reviewer:id,name', 'creator:id,name', 'medicalRecord:id,appointment_id,status'])
+                ->where('app_date_time', '>=', Appointment::clinicNow()->startOfDay())
+                ->where('status', '!=', Appointment::STATUS_CANCELLED)
+                ->orderBy('app_date_time')
+                ->get()
+                ->map(fn (Appointment $appointment) => [
+                    'id' => $appointment->id,
+                    'referenceNumber' => $appointment->reference_number,
+                    'owner' => $appointment->ownerName(),
+                    'phone' => $appointment->ownerPhone() ?? '',
+                    'email' => $appointment->ownerEmail() ?? '',
+                    'representative' => trim($appointment->ar_first_name.' '.$appointment->ar_last_name),
+                    'pet' => $appointment->pet?->petName ?? 'Unknown pet',
+                    'petId' => $appointment->pet_id,
+                    'species' => $appointment->pet?->species,
+                    'breed' => $appointment->pet?->breed,
+                    'petAge' => $appointment->pet?->age,
+                    'petDateOfBirth' => $appointment->pet?->dateOfBirth?->toDateString(),
+                    'photo' => $this->petPhotoUrl($appointment->pet),
+                    // Server-side day/time checks so "today"/"tomorrow" match the app clock.
+                    'day' => $appointment->app_date_time->toDateString(),
+                    'hasStarted' => $appointment->app_date_time->lessThanOrEqualTo(Appointment::clinicNow()),
+                    'date' => $appointment->app_date_time->format('M j, Y'),
+                    'time' => $appointment->app_date_time->format('g:i A'),
+                    'startsAt' => $appointment->app_date_time->format(self::CLINIC_TIME),
+                    'type' => $appointment->service_type ?? 'Appointment',
+                    'notes' => $appointment->notes,
+                    'status' => $appointment->status,
+                    'rejectionReason' => $appointment->rejection_reason,
+                    'reviewedBy' => $appointment->reviewer?->name,
+                    'reviewedAt' => $appointment->reviewed_at?->toIso8601String(),
+                    // Saved as the real moment it was sent; shown on the clinic's (Philippine) clock.
+                    'reminderSentAt' => $appointment->reminder_sent_at?->timezone('Asia/Manila')->format('M j, Y, g:i A'),
+                    'paymentAmount' => $appointment->is_emergency ? 0 : Appointment::DOWN_PAYMENT,
+                    'proofUrl' => $appointment->proofUrl(),
+                    'proofIsPdf' => $appointment->proofIsPdf(),
+                    ...$this->emergencyFields($appointment),
+                    ...$this->visitFields($appointment),
+                    'createdBy' => $appointment->creator?->name,
+                ]);
+        };
 
         return [
             'upcomingAppointments' => $appointments,
-            'clerkHome' => $this->clerkHomeStats($appointments),
+            'clerkHome' => fn () => $this->clerkHomeStats($appointments()),
             // The records the clerk's accepted appointments created (same list the vets see).
-            'patientRecords' => $this->medicalRecordsByPet(MedicalRecord::query()),
-            'billings' => $this->upcomingBillings(),
+            'patientRecords' => fn () => $this->medicalRecordsByPet(MedicalRecord::query()),
+            'billings' => fn () => $this->upcomingBillings(),
         ];
     }
 
@@ -284,14 +306,20 @@ class DashboardController extends Controller
      */
     private function clerkHomeStats(Collection $appointments): array
     {
-        // Pets have no created_at, so a "new patient" is a pet whose first-ever
-        // appointment was booked this month.
-        $newPatientsThisMonth = Appointment::query()
-            ->select('pet_id')
-            ->groupBy('pet_id')
-            ->havingRaw('MIN(created_at) >= ?', [now()->startOfMonth()])
-            ->get()
-            ->count();
+        $counts = $this->countsInOneQuery([
+            'totalPatients' => Pet::query(),
+            // Pets have no created_at, so a "new patient" is a pet whose first-ever
+            // appointment was booked this month.
+            'newPatientsThisMonth' => DB::query()->fromSub(
+                Appointment::query()
+                    ->select('pet_id')
+                    ->groupBy('pet_id')
+                    ->havingRaw('MIN(created_at) >= ?', [now()->startOfMonth()]),
+                'new_patients',
+            ),
+            // Bills waiting to be settled: created when a vet completes a visit (same as the Billings list).
+            'upcomingBilling' => Billing::query()->where('status', '!=', Billing::STATUS_PAID),
+        ]);
 
         $active = $appointments->where('status', '!=', Appointment::STATUS_REJECTED);
         $confirmed = $active->where('status', Appointment::STATUS_CONFIRMED);
@@ -299,13 +327,12 @@ class DashboardController extends Controller
         return [
             'today' => Appointment::clinicNow()->toDateString(),
             'tomorrow' => Appointment::clinicNow()->addDay()->toDateString(),
-            'totalPatients' => Pet::count(),
-            'newPatientsThisMonth' => $newPatientsThisMonth,
+            'totalPatients' => $counts['totalPatients'],
+            'newPatientsThisMonth' => $counts['newPatientsThisMonth'],
             // Upcoming (today onward), excluding rejected ones.
             'upcomingAppointments' => $active->count(),
             'pendingAppointments' => $active->where('status', Appointment::STATUS_PENDING)->count(),
-            // Bills waiting to be settled: created when a vet completes a visit (same as the Billings list).
-            'upcomingBilling' => Billing::query()->where('status', '!=', Billing::STATUS_PAID)->count(),
+            'upcomingBilling' => $counts['upcomingBilling'],
             // Emergency walk-ins skip the online down payment.
             'downPaymentsReceived' => $confirmed->where('isEmergency', false)->count() * Appointment::DOWN_PAYMENT,
         ];
@@ -325,13 +352,11 @@ class DashboardController extends Controller
             ->orderBy('app_date_time')
             ->get();
 
-        // Veterinarian Appointments module: only today's accepted appointments.
-        $todays = Appointment::query()
-            ->with(['pet.owner', 'user', 'medicalRecord:id,appointment_id,status'])
-            ->where('status', Appointment::STATUS_CONFIRMED)
-            ->whereDate('app_date_time', $clinicToday)
-            ->orderBy('app_date_time')
-            ->get();
+        // Veterinarian Appointments module: only today's accepted appointments. A subset of
+        // $confirmed (same filters and order), so it's taken from there, not queried again.
+        $todays = $confirmed
+            ->filter(fn (Appointment $appointment) => $appointment->app_date_time->toDateString() === $clinicToday)
+            ->values();
 
         $row = fn (Appointment $appointment) => [
             'id' => $appointment->id,
@@ -379,33 +404,59 @@ class DashboardController extends Controller
     {
         $today = MedicalRecord::query()
             ->whereDate('visit_date', $clinicToday)
-            ->pluck('status');
+            ->get(['status', 'veterinarian_id']);
+
+        $counts = $this->countsInOneQuery([
+            // Patients = pets with at least one medical record; "new" = first record this month.
+            'totalPatients' => MedicalRecord::query()->selectRaw('COUNT(DISTINCT pet_id)'),
+            'newPatientsThisMonth' => DB::query()->fromSub(
+                MedicalRecord::query()
+                    ->select('pet_id')
+                    ->groupBy('pet_id')
+                    ->havingRaw('MIN(created_at) >= ?', [now()->startOfMonth()]),
+                'new_patients',
+            ),
+            // Diagnoses in progress on any day (e.g. started yesterday and not completed).
+            'activeDiagnoses' => MedicalRecord::query()->where('status', MedicalRecord::STATUS_ONGOING),
+        ]);
 
         return [
             'today' => $clinicToday,
             'tomorrow' => Carbon::parse($clinicToday)->addDay()->toDateString(),
-            // Patients = pets with at least one medical record; "new" = first record this month.
-            'totalPatients' => MedicalRecord::query()->distinct()->count('pet_id'),
-            'newPatientsThisMonth' => MedicalRecord::query()
-                ->select('pet_id')
-                ->groupBy('pet_id')
-                ->havingRaw('MIN(created_at) >= ?', [now()->startOfMonth()])
-                ->get()
-                ->count(),
+            'totalPatients' => $counts['totalPatients'],
+            'newPatientsThisMonth' => $counts['newPatientsThisMonth'],
             'upcomingAppointments' => $confirmed->count(),
             'appointmentsToday' => $confirmed->filter(fn (Appointment $appointment) => $appointment->app_date_time->toDateString() === $clinicToday)->count(),
             'operationsToday' => $today->count(),
-            'ongoingToday' => $today->filter(fn (string $status) => $status === MedicalRecord::STATUS_ONGOING)->count(),
-            'completedToday' => $today->filter(fn (string $status) => $status === MedicalRecord::STATUS_COMPLETED)->count(),
+            'ongoingToday' => $today->where('status', MedicalRecord::STATUS_ONGOING)->count(),
+            'completedToday' => $today->where('status', MedicalRecord::STATUS_COMPLETED)->count(),
             // This vet's share of today's operations: today's visits they selected
             // (Selected, Ongoing or Completed). Counted by visit date, like operationsToday.
-            'myOperationsToday' => MedicalRecord::query()
-                ->whereDate('visit_date', $clinicToday)
-                ->where('veterinarian_id', $vetId)
-                ->count(),
-            // Diagnoses in progress on any day (e.g. started yesterday and not completed).
-            'activeDiagnoses' => MedicalRecord::query()->where('status', MedicalRecord::STATUS_ONGOING)->count(),
+            'myOperationsToday' => $today->filter(fn (MedicalRecord $record) => (int) $record->veterinarian_id === $vetId)->count(),
+            'activeDiagnoses' => $counts['activeDiagnoses'],
         ];
+    }
+
+    /**
+     * Several counts in a single database round trip, instead of one query each.
+     * A query without its own select is counted with COUNT(*); one with a select
+     * (e.g. COUNT(DISTINCT pet_id)) is used as written.
+     *
+     * @param  array<string, Builder<covariant Model>|QueryBuilder>  $queries
+     * @return array<string, int>
+     */
+    private function countsInOneQuery(array $queries): array
+    {
+        $select = DB::query();
+
+        foreach ($queries as $name => $query) {
+            $base = $query instanceof Builder ? $query->toBase() : $query;
+            $select->selectSub($base->columns === null ? $base->selectRaw('COUNT(*)') : $base, $name);
+        }
+
+        $row = (array) $select->first();
+
+        return array_map(fn ($count) => (int) $count, $row);
     }
 
     /**
@@ -494,12 +545,14 @@ class DashboardController extends Controller
             'staffActivity' => StaffActivity::forAdmin(),
             'adminStats' => [
                 'totalUsers' => (int) $roleCounts->sum(),
-                'activeUsers' => User::query()->where('status', User::STATUS_ACTIVE)->count(),
-                'activeServices' => Service::query()->where('is_active', true)->count(),
-                'totalServices' => Service::query()->count(),
-                'activeSupplies' => MedicalSupply::query()->where('is_active', true)->count(),
-                'totalSupplies' => MedicalSupply::query()->count(),
-                'lowStockCount' => MedicalSupply::query()->lowStock()->count(),
+                ...$this->countsInOneQuery([
+                    'activeUsers' => User::query()->where('status', User::STATUS_ACTIVE),
+                    'activeServices' => Service::query()->where('is_active', true),
+                    'totalServices' => Service::query(),
+                    'activeSupplies' => MedicalSupply::query()->where('is_active', true),
+                    'totalSupplies' => MedicalSupply::query(),
+                    'lowStockCount' => MedicalSupply::query()->lowStock(),
+                ]),
             ],
             // Most urgent first (lowest stock). The card shows the full count; the panel lists up to 5.
             'lowStockSupplies' => MedicalSupply::query()

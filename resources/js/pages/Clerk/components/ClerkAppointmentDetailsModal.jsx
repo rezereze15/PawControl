@@ -87,7 +87,12 @@ export default function ClerkAppointmentDetailsModal({ appointment, onClose }) {
 
     function submitAccept() {
         if (rejecting || busy) return;
-        accept.post(`/appointments/${appointment.id}/accept`, { preserveScroll: true, onSuccess: onClose });
+        // Accepting creates a medical record; billings are untouched, so they aren't reloaded.
+        accept.post(`/appointments/${appointment.id}/accept`, {
+            preserveScroll: true,
+            only: ["upcomingAppointments", "clerkHome", "patientRecords", "flash"],
+            onSuccess: onClose,
+        });
     }
 
     function submitReject() {
@@ -97,7 +102,11 @@ export default function ClerkAppointmentDetailsModal({ appointment, onClose }) {
             return;
         }
         reject.transform(() => ({ rejection_reason: reason }));
-        reject.post(`/appointments/${appointment.id}/reject`, { preserveScroll: true, onSuccess: onClose });
+        reject.post(`/appointments/${appointment.id}/reject`, {
+            preserveScroll: true,
+            only: ["upcomingAppointments", "clerkHome", "flash"],
+            onSuccess: onClose,
+        });
     }
 
     const serverError = accept.errors.appointment || accept.errors.rejection_reason || reject.errors.appointment;

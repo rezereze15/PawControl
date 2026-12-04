@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Cache;
 use InvalidArgumentException;
 
 /**
@@ -72,6 +73,8 @@ class Role extends Model
 
     protected $fillable = ['roleName'];
 
+    private const CACHE_KEY = 'roles.names';
+
     /** @var array<int, string>|null roleID => roleName, loaded once per request */
     private static ?array $names = null;
 
@@ -106,15 +109,36 @@ class Role extends Model
         return (int) $id;
     }
 
-    /** @return array<int, string> */
+    /**
+     * Read from the app cache, so most requests skip the database for it. A role
+     * missing from the cached copy triggers reload(), which reads the table again.
+     *
+     * @return array<int, string>
+     */
     private static function names(): array
     {
-        return self::$names ??= self::reload();
+        return self::$names ??= Cache::remember(self::CACHE_KEY, now()->addDay(), fn () => self::fetch());
     }
 
     /** @return array<int, string> */
     private static function reload(): array
     {
-        return self::$names = static::query()->pluck('roleName', 'roleID')->all();
+        $names = self::fetch();
+        Cache::put(self::CACHE_KEY, $names, now()->addDay());
+
+        return self::$names = $names;
+    }
+
+    /** Drop the cached copy (after migrations, which create the roles table). */
+    public static function forgetCachedNames(): void
+    {
+        self::$names = null;
+        Cache::forget(self::CACHE_KEY);
+    }
+
+    /** @return array<int, string> */
+    private static function fetch(): array
+    {
+        return static::query()->pluck('roleName', 'roleID')->all();
     }
 }

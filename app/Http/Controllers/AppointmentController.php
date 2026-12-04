@@ -73,7 +73,8 @@ class AppointmentController extends Controller
         }
 
         try {
-            $appointment = DB::transaction(fn () => Appointment::create([
+            // A single insert is atomic already; a transaction would only add two round trips.
+            $appointment = Appointment::create([
                 'ar_first_name' => $validated['ar_first_name'],
                 'ar_last_name' => $validated['ar_last_name'],
                 'pet_id' => $validated['pet_id'],
@@ -85,7 +86,7 @@ class AppointmentController extends Controller
                 'reference_number' => $validated['reference_number'],
                 'status' => Appointment::STATUS_PENDING,
                 'user_id' => $request->user()->getAuthIdentifier(),
-            ]));
+            ]);
         } catch (Throwable $exception) {
             rescue(fn () => $this->storage->delete($bucket, $proofPath), report: false);
 
