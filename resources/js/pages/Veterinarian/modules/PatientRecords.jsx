@@ -1,11 +1,34 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { router, usePoll } from "@inertiajs/react";
 import SearchField from "@/Components/SearchField";
+import Skeleton from "@/Components/Skeleton";
+import RefreshButton from "../../Clerk/components/RefreshButton";
 import { PetAvatar } from "../../shared/dashboard/PetAvatar";
 import PatientRecordModal, { formatDate, formatTime } from "../components/PatientRecordModal";
 import TablePagination, { paginate } from "@/Components/TablePagination";
 import { DIAGNOSIS_ACTIONS, LockIcon, RECORD_STATUSES, RecordStatusBadge, currentRecord, isTakenByOtherVet, isWaitingEmergency, lastVisit, nextVisit, selectLabel, statusRank } from "../../shared/dashboard/recordStatus";
 
 const PAGE_SIZE = 10;
+/** How often the list quietly checks for new or updated records (when `refreshable`). */
+const POLL_MS = 30_000;
+/** Only the records are fetched again: the rest of the dashboard stays as it is. */
+const REFRESH = { only: ["patientRecords"], preserveScroll: true, preserveState: true };
+
+/** Placeholder rows shown while a manual refresh is loading. */
+function SkeletonRows({ count = 5 }) {
+    return Array.from({ length: count }, (_, i) => (<tr key={i}>
+        <td className="px-5 py-4">
+          <div className="flex items-center gap-3">
+            <Skeleton className="size-8 flex-none rounded-full"/>
+            <div><Skeleton className="h-3.5 w-20"/><Skeleton className="mt-1.5 h-3 w-28"/></div>
+          </div>
+        </td>
+        <td className="px-5 py-4"><Skeleton className="h-3.5 w-24"/><Skeleton className="mt-1.5 h-3 w-16"/></td>
+        <td className="px-5 py-4"><Skeleton className="h-3.5 w-28"/></td>
+        <td className="px-5 py-4"><Skeleton className="h-6 w-20 rounded-full"/></td>
+        <td className="px-5 py-4"><Skeleton className="h-8 w-24 rounded-lg"/></td>
+      </tr>));
+}
 const control = "rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 focus:border-paw-blue focus:outline-none";
 // `mine`: vets only, keep the records this vet selected or handles.
 const EMPTY_FILTERS = { search: "", species: "All", status: "All", service: "All", from: "", to: "", mine: false };
@@ -38,10 +61,31 @@ function Filter({ label, children, className = "" }) {
  * Used by vets and clerks. Status, service and date filters apply to individual records:
  * a pet is listed when at least one of its records matches.
  */
-export default function PatientRecords({ patients = [], onSelectRecord, selectingId, currentVetId, onRequestAmendment, compact = false }) {
+export default function PatientRecords({ patients = [], onSelectRecord, selectingId, currentVetId, onRequestAmendment, compact = false, refreshable = false }) {
     const [filters, setFilters] = useState(EMPTY_FILTERS);
     const [page, setPage] = useState(1);
     const [selectedId, setSelectedId] = useState(null);
+    const [refreshing, setRefreshing] = useState(false);
+    const [updatedAt, setUpdatedAt] = useState(() => new Date());
+
+    // Background refresh (vets only) so new and updated records show up without reloading.
+    // Paused while a record is open so it doesn't change under the reader.
+    const { start, stop } = usePoll(POLL_MS, { ...REFRESH, onSuccess: () => setUpdatedAt(new Date()) }, { autoStart: false });
+    useEffect(() => {
+        if (refreshable && selectedId == null) start();
+        else stop();
+    }, [refreshable, selectedId, start, stop]);
+
+    // Manual refresh: shows skeleton rows until the new list arrives.
+    const refresh = () => {
+        if (refreshing) return;
+        router.reload({
+            ...REFRESH,
+            onStart: () => setRefreshing(true),
+            onSuccess: () => setUpdatedAt(new Date()),
+            onFinish: () => setRefreshing(false),
+        });
+    };
 
     const speciesOptions = useMemo(() => [...new Set(patients.map((p) => speciesKey(p.species)).filter(Boolean))].sort(), [patients]);
     const serviceOptions = useMemo(() => [...new Set(patients.flatMap((p) => p.visits.flatMap(recordServices)))].sort((a, b) => a.localeCompare(b)), [patients]);
@@ -79,12 +123,17 @@ export default function PatientRecords({ patients = [], onSelectRecord, selectin
     const selected = patients.find((p) => p.id === selectedId);
 
     return (<div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-3xl font-extrabold text-[#1a0a3c]">Pet Medical Records</h1>
-        <p className="mt-1 text-sm text-gray-500">
-          A record is created each time the clinic accepts an appointment.
-          {onSelectRecord && " New records are selected from the Appointments module."}
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-extrabold text-[#1a0a3c]">Pet Medical Records</h1>
+          <p className="mt-1 text-sm text-gray-500">
+            A record is created each time the clinic accepts an appointment.
+            {onSelectRecord && " New records are selected from the Appointments module."}
+          </p>
+        </div>
+        {refreshable && (<div className="flex items-center gap-2">
+            <RefreshButton onClick={refresh} refreshing={refreshing} updatedAt={updatedAt} label="Refresh medical records"/>
+          </div>)}
       </div>
 
       <div className="rounded-xl bg-white px-6 py-4 shadow-sm">
@@ -130,17 +179,20 @@ export default function PatientRecords({ patients = [], onSelectRecord, selectin
 
       <div className={`paw-list-card bg-white rounded-xl shadow-sm ${compact ? "paw-list-card-compact" : ""}`}>
         <div className="overflow-x-auto">
-        <table className="w-full min-w-[760px] text-sm">
+        <table className="w-full min-w-[760px] table-fixed text-sm">
+          {/* Five equal columns so the spare width is shared evenly instead of piling up on the right. */}
+          <colgroup>{Array.from({ length: 5 }, (_, i) => <col key={i} className="w-1/5"/>)}</colgroup>
           <thead>
             <tr className="border-b border-gray-100">
               {["Pet", "Owner", "Visit", "Status", "Actions"].map((h) => <th key={h} className="px-5 py-4 text-left font-bold text-[#1a0a3c]">{h}</th>)}
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-100">
-            {rows.length === 0 && (<tr><td colSpan={5} className="px-5 py-12 text-center text-gray-400">
+          <tbody className="divide-y divide-gray-100" aria-busy={refreshing}>
+            {refreshing && <SkeletonRows/>}
+            {!refreshing && rows.length === 0 && (<tr><td colSpan={5} className="px-5 py-12 text-center text-gray-400">
                 {patients.length === 0 ? "No data: no medical records yet." : "No records match these filters."}
               </td></tr>)}
-            {rows.map(({ patient: p, matching }) => {
+            {!refreshing && rows.map(({ patient: p, matching }) => {
                 // With record filters on, the action button works on a record that matches them.
                 // An Upcoming record has no action here: it's selected from the Appointments module.
                 // Completed records are locked, so a pet with only those has View only.

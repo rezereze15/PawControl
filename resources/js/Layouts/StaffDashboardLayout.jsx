@@ -24,6 +24,8 @@ export default function StaffDashboardLayout({ username, roleLabel, dashboardCla
                 {item.icon}
                 {/* Count of items waiting (e.g. pending amendments); stays visible when the sidebar is collapsed. */}
                 {item.badge > 0 && <span className="absolute -right-2 -top-2 min-w-4 rounded-full bg-red-500 px-1 text-center text-[10px] font-bold leading-4 text-white" aria-label={`${item.badge} waiting`}>{item.badge > 99 ? "99+" : item.badge}</span>}
+                {/* Something new arrived since the user last opened this tab. */}
+                {!(item.badge > 0) && item.dot && <span className="absolute -right-1 -top-1 size-2.5 rounded-full bg-red-500 ring-2 ring-[#1a0a3c]" aria-label="New"/>}
               </span>
               <span className="paw-sidebar-label">{item.label}</span>
             </button>))}

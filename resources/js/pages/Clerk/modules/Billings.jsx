@@ -1,5 +1,8 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { router, usePoll } from '@inertiajs/react';
 import SearchField from '@/Components/SearchField';
+import Skeleton from '@/Components/Skeleton';
+import RefreshButton from '../components/RefreshButton';
 import DataTable from '@/Components/DataTable';
 import StatusBadge from '@/Components/StatusBadge';
 import TablePagination, { paginate } from '@/Components/TablePagination';
@@ -7,6 +10,28 @@ import { PetAvatar } from '../../shared/dashboard/PetAvatar';
 import BillingReceiptModal, { billingTotals, vetDisplayName } from '../components/BillingReceiptModal';
 
 const PAGE_SIZE = 5;
+/** How often the list quietly checks for new bills while this screen is open. */
+const POLL_MS = 30_000;
+/** Only the billings are fetched again: the rest of the dashboard stays as it is. */
+const REFRESH = { only: ['billings'], preserveScroll: true, preserveState: true };
+
+/** Placeholder rows shown while a manual refresh is loading. */
+function SkeletonRows({ count = PAGE_SIZE }) {
+    return Array.from({ length: count }, (_, i) => (<tr key={i}>
+        <td className="px-5 py-4">
+          <div className="flex items-center gap-3">
+            <Skeleton className="size-8 flex-none rounded-full"/>
+            <div><Skeleton className="h-3.5 w-20"/><Skeleton className="mt-1.5 h-3 w-14"/></div>
+          </div>
+        </td>
+        <td className="px-5 py-4"><Skeleton className="h-3.5 w-24"/></td>
+        <td className="px-5 py-4"><Skeleton className="h-3.5 w-20"/></td>
+        <td className="px-5 py-4"><Skeleton className="h-3.5 w-16"/></td>
+        <td className="px-5 py-4"><Skeleton className="h-6 w-20 rounded-full"/></td>
+        <td className="px-5 py-4"><Skeleton className="h-3.5 w-24"/></td>
+        <td className="px-5 py-4"><Skeleton className="h-8 w-16 rounded-lg"/></td>
+      </tr>));
+}
 
 const LAST_VISIT_RANGES = [
     { id: 'all', label: 'All Time', days: null },
@@ -73,6 +98,27 @@ export function ClerkBillings({ billings = [] }) {
     const [showMore, setShowMore] = useState(false);
     const [page, setPage] = useState(1);
     const [selectedId, setSelectedId] = useState(null);
+    const [refreshing, setRefreshing] = useState(false);
+    const [updatedAt, setUpdatedAt] = useState(() => new Date());
+
+    // Background refresh so newly completed visits show up without reloading the page.
+    // Paused while a receipt is open so the clerk's edits on it aren't disturbed.
+    const { start, stop } = usePoll(POLL_MS, { ...REFRESH, onSuccess: () => setUpdatedAt(new Date()) });
+    useEffect(() => {
+        if (selectedId == null) start();
+        else stop();
+    }, [selectedId, start, stop]);
+
+    // Manual refresh: shows skeleton rows until the new list arrives.
+    const refresh = () => {
+        if (refreshing) return;
+        router.reload({
+            ...REFRESH,
+            onStart: () => setRefreshing(true),
+            onSuccess: () => setUpdatedAt(new Date()),
+            onFinish: () => setRefreshing(false),
+        });
+    };
 
     const speciesOptions = useMemo(() => uniqueSorted(billings.map((b) => b.species)), [billings]);
     const statusOptions = useMemo(() => uniqueSorted(billings.map((b) => b.status)), [billings]);
@@ -113,9 +159,14 @@ export function ClerkBillings({ billings = [] }) {
     const closeReceipt = useCallback(() => setSelectedId(null), []);
 
     return (<div className="paw-billings-view paw-appointments-view flex flex-col gap-6">
-      <div>
-        <h1 className="text-3xl font-extrabold text-[#1a0a3c]">Upcoming Billings</h1>
-        <p className="mt-1 text-sm text-gray-500">A list of all upcoming billed items for pets.</p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-extrabold text-[#1a0a3c]">Upcoming Billings</h1>
+          <p className="mt-1 text-sm text-gray-500">A list of all upcoming billed items for pets.</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <RefreshButton onClick={refresh} refreshing={refreshing} updatedAt={updatedAt} label="Refresh billings"/>
+        </div>
       </div>
 
       <div className="rounded-2xl bg-white px-6 py-5 shadow-sm">
@@ -169,13 +220,14 @@ export function ClerkBillings({ billings = [] }) {
                 </th>))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-100">
-            {rows.length === 0 && (<tr>
+          <tbody className="divide-y divide-gray-100" aria-busy={refreshing}>
+            {refreshing && <SkeletonRows/>}
+            {!refreshing && rows.length === 0 && (<tr>
                 <td colSpan={7} className="px-5 py-12 text-center text-sm text-gray-400">
                   {billings.length === 0 ? 'No upcoming billings yet.' : 'No billings match these filters.'}
                 </td>
               </tr>)}
-            {rows.map((b) => (<tr key={b.id} className="hover:bg-gray-50 transition-colors">
+            {!refreshing && rows.map((b) => (<tr key={b.id} className="hover:bg-gray-50 transition-colors">
                 <td className="px-5 py-4">
                   <div className="flex items-center gap-3">
                     <PetAvatar name={b.pet} photo={b.photo} size="sm"/>

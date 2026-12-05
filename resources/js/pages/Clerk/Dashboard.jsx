@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { usePoll } from '@inertiajs/react';
+import useNewItemsDot from '../shared/dashboard/useNewItemsDot';
 import StaffDashboardLayout from '@/Layouts/StaffDashboardLayout';
 import ClerkHomeSection from './components/ClerkHomeSection';
 import { PersonIcon } from '../shared/dashboard/Icons';
@@ -15,6 +17,21 @@ export default function ClerkDashboard({ username, onLogout, profile, upcomingAp
     const [sidebarOpen, setSidebarOpen] = useState(true);
     const [emergencyOpen, setEmergencyOpen] = useState(false);
     const openEmergency = () => setEmergencyOpen(true);
+
+    // Red dot on a tab when something new arrives (a booking, a bill) until the clerk opens it.
+    const seenKey = (tab) => `paw-tab-seen:${profile?.id ?? username}:${tab}`;
+    const newAppointments = useNewItemsDot(seenKey("appointments"), upcomingAppointments.map((a) => a.id), section === "appointments");
+    const newBillings = useNewItemsDot(seenKey("billings"), billings.map((b) => b.id), section === "billings");
+
+    // Keep those lists fresh on every tab so the dots can appear. The open Appointments or
+    // Billings page already polls its own list (and pauses while a receipt is open), so skip it here.
+    usePoll(30_000, () => ({
+        only: ["upcomingAppointments", "clerkHome", "billings"].filter((prop) => section === "appointments"
+            ? !["upcomingAppointments", "clerkHome"].includes(prop)
+            : !(section === "billings" && prop === "billings")),
+        preserveScroll: true,
+        preserveState: true,
+    }));
     const navItems = [
         {
             id: "home",
@@ -34,6 +51,7 @@ export default function ClerkDashboard({ username, onLogout, profile, upcomingAp
         {
             id: "appointments",
             label: "Appointments",
+            dot: newAppointments,
             icon: (<svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <rect x="3" y="4" width="18" height="18" rx="2"/>
           <path d="M16 2v4M8 2v4M3 10h18" strokeLinecap="round"/>
@@ -42,6 +60,7 @@ export default function ClerkDashboard({ username, onLogout, profile, upcomingAp
         {
             id: "billings",
             label: "Billings",
+            dot: newBillings,
             icon: (<svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <rect x="4" y="2" width="16" height="20" rx="2"/>
           <path d="M8 8h8M8 12h8M8 16h5" strokeLinecap="round"/>
