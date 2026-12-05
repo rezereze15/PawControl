@@ -17,7 +17,6 @@ function CustomerAppointments({ appointments = [], onBookAppointment }) {
     const [filtersOpen, setFiltersOpen] = useState(false);
     const [page, setPage] = useState(1);
     const [selectedAppointment, setSelectedAppointment] = useState(null);
-    const [openActionId, setOpenActionId] = useState(null);
 
     const speciesOptions = useMemo(() => [...new Set(appointments.map((appointment) => appointment.species).filter(Boolean))].sort(), [appointments]);
     const statusOptions = useMemo(() => [...new Set(appointments.map((appointment) => appointment.status || "Pending"))].sort(), [appointments]);
@@ -164,14 +163,14 @@ function CustomerAppointments({ appointments = [], onBookAppointment }) {
                                     <td className="px-5 py-4"><span className={`rounded-full border px-3 py-1 text-xs font-semibold ${appointmentStatusClass(appointment.status)}`}>{appointment.status || "Pending"}</span></td>
                                     <td className="whitespace-nowrap px-5 py-4 text-gray-400">Not assigned</td>
                                     <td className="px-5 py-4 text-center">
-                                        <div className="relative inline-block text-left">
-                                            <button type="button" aria-label={`Actions for ${appointment.pet}'s appointment`} aria-expanded={openActionId === appointment.id} onClick={() => setOpenActionId(openActionId === appointment.id ? null : appointment.id)} className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-300">
-                                                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg>
-                                            </button>
-                                            {openActionId === appointment.id && <div className="paw-pop absolute right-0 top-full z-20 mt-1 w-40 rounded-xl border border-slate-200 bg-white p-1 text-left shadow-lg">
-                                                <button type="button" onClick={() => { setSelectedAppointment(appointment); setOpenActionId(null); }} className="w-full rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-paw-blue-soft hover:text-paw-blue">View details</button>
-                                            </div>}
-                                        </div>
+                                        {/* Eye + "Review" button (same look as the clerk tables): opens the details in one click. */}
+                                        <button type="button" onClick={() => setSelectedAppointment(appointment)} aria-label={`Review ${appointment.pet}'s appointment`} className="inline-flex items-center gap-1.5 rounded-lg p-2 text-gray-500 transition hover:bg-paw-blue-soft hover:text-paw-blue focus:outline-none focus:ring-2 focus:ring-violet-300">
+                                            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                                                <circle cx="12" cy="12" r="3"/>
+                                            </svg>
+                                            <span className="text-xs font-bold">Review</span>
+                                        </button>
                                     </td>
                                 </tr>
                             ))}
