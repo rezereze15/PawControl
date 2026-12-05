@@ -54,13 +54,14 @@ function SelectField({ label, value, onChange, children }) {
     </label>);
 }
 
-// Eye button: opens the billing details in one click.
+// Eye + "Review" button (same look as the clerk appointment table): opens the billing details in one click.
 function ViewButton({ bill, onView }) {
-    return (<button type="button" onClick={onView} title="View details" aria-label={`View details for ${bill.pet}'s billing`} className="rounded-lg p-2 text-[#1a0a3c] transition hover:bg-paw-blue-soft focus:outline-none focus:ring-2 focus:ring-violet-300">
-      <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/>
+    return (<button type="button" onClick={onView} aria-label={`Review ${bill.pet}'s billing`} className="flex w-fit items-center gap-1.5 rounded-lg p-2 text-gray-500 transition hover:bg-paw-blue-soft hover:text-paw-blue focus:outline-none focus:ring-2 focus:ring-violet-300">
+      <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
         <circle cx="12" cy="12" r="3"/>
       </svg>
+      <span className="text-xs font-bold">Review</span>
     </button>);
 }
 
