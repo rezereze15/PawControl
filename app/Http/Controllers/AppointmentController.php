@@ -84,6 +84,7 @@ class AppointmentController extends Controller
                 'proof_of_down_payment_path' => $proofPath,
                 'proof_of_down_payment_disk' => SupabaseStorage::DISK,
                 'reference_number' => $validated['reference_number'],
+                'payment_method' => $validated['payment_method'],
                 'status' => Appointment::STATUS_PENDING,
                 'user_id' => $request->user()->getAuthIdentifier(),
             ]);

@@ -12,6 +12,12 @@ const TERMS = [
     "Rescheduling is allowed if requested at least 24 hours before the appointment.",
 ];
 
+/** Matches Appointment::PAYMENT_METHODS on the server. */
+export const PAYMENT_METHODS = [
+    ["bank", "Bank payment"],
+    ["ewallet", "E-wallet"],
+];
+
 /** Images bigger than this are shrunk before upload (also makes the upload faster). */
 const SHRINK_ABOVE_BYTES = 1024 * 1024;
 const MAX_SIDE_PX = 2000;
@@ -147,8 +153,14 @@ function AppointmentStep4({ data, setData, errors, onNext, onBack }) {
 
           <div>
             <StepLabel n={2} htmlFor="payment-reference">Payment reference number <span className="text-red-500">*</span></StepLabel>
-            <input id="payment-reference" className={inp} type="text" inputMode="numeric" autoComplete="off" maxLength={255} required value={data.reference_number} onChange={(event) => setData("reference_number", event.target.value)} placeholder="e.g. 1234567890123"/>
-            {errors.reference_number ? error("reference_number") : <p className="mt-1.5 text-xs text-gray-500">Digits only — you'll find it on your payment receipt.</p>}
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <select aria-label="Payment method" required value={data.payment_method ?? ""} onChange={(event) => setData("payment_method", event.target.value)} className={`w-full cursor-pointer rounded-lg border bg-white px-3 py-2.5 text-sm text-[#1a0a3c] transition-colors focus:outline-none focus:border-paw-blue focus:ring-2 focus:ring-paw-blue/15 sm:w-44 sm:flex-none ${errors.payment_method ? "border-red-400" : "border-gray-300"} ${data.payment_method ? "" : "text-gray-400"}`}>
+                <option value="" disabled>Paid via…</option>
+                {PAYMENT_METHODS.map(([value, label]) => <option key={value} value={value} className="text-[#1a0a3c]">{label}</option>)}
+              </select>
+              <input id="payment-reference" className={inp} type="text" inputMode="numeric" autoComplete="off" maxLength={255} required value={data.reference_number} onChange={(event) => setData("reference_number", event.target.value)} placeholder="e.g. 1234567890123"/>
+            </div>
+            {errors.payment_method || errors.reference_number ? (<>{error("payment_method")}{error("reference_number")}</>) : <p className="mt-1.5 text-xs text-gray-500">Choose how you paid, then enter the reference number (digits only) from your receipt.</p>}
           </div>
 
           <div>

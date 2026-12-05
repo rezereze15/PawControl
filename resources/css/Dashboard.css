@@ -1,7 +1,7 @@
 .paw-dashboard-shell {
   --paw-ink: #17043d;
   --paw-violet: #4918a0;
-  --paw-orange: #ffb950;
+  --paw-orange: #ff8700;
   min-height: 100vh;
   background: #f7f8fa;
   font-family: 'Instrument Sans', 'Segoe UI', sans-serif;
@@ -71,7 +71,6 @@
 /* Customer home dashboard layout */
 .paw-customer-dashboard {
   --paw-ink: #1b0a3b;
-  --paw-orange: #ff8700;
   display: flex;
   flex-direction: column;
   height: 100vh;

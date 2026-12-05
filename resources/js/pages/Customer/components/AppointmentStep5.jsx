@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { formatPetAge } from "../../shared/dashboard/petAge";
 import { leanPhoto } from "../../shared/dashboard/assets";
+import { PAYMENT_METHODS } from "./AppointmentStep4";
 
 const DOWN_PAYMENT = 200;
 const peso = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", maximumFractionDigits: 0 });
@@ -240,6 +241,7 @@ function AppointmentStep5({ owner, pets = [], data, processing, onBack, onDone, 
             <span className="text-lg font-extrabold tabular-nums text-[#1a0a3c]">{peso.format(DOWN_PAYMENT)}</span>
           </div>
           <Details rows={[
+            ["Paid via", PAYMENT_METHODS.find(([value]) => value === data.payment_method)?.[1], true],
             ["Reference number", data.reference_number && <span className="font-mono tracking-wide">{data.reference_number}</span>, true],
             ["Proof of payment", proofValue, true],
         ]}/>

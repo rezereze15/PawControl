@@ -27,6 +27,7 @@ function AppointmentWizard({ owner, pets, onBack, onSuccess }) {
         selected_date: "",
         selected_time: "",
         terms_accepted: false,
+        payment_method: "",
         reference_number: "",
         ...(draft?.data ?? {}),
         // Default the authorized representative to the owner; a name typed earlier (kept in
@@ -116,6 +117,13 @@ function AppointmentWizard({ owner, pets, onBack, onSuccess }) {
             form.clearErrors("terms_accepted");
         }
 
+        if (!form.data.payment_method) {
+            form.setError("payment_method", "Please choose whether you paid by bank or e-wallet.");
+            valid = false;
+        } else {
+            form.clearErrors("payment_method");
+        }
+
         if (!form.data.reference_number.trim()) {
             form.setError("reference_number", "Please enter your payment reference number.");
             valid = false;
@@ -161,7 +169,7 @@ function AppointmentWizard({ owner, pets, onBack, onSuccess }) {
             onError: (errors) => {
                 if (errors.ar_first_name || errors.ar_last_name || errors.pet_id) goTo(0);
                 else if (errors.app_date_time || errors.service_type || errors.notes) goTo(1);
-                else if (errors.terms_accepted || errors.reference_number || errors.proof_of_down_payment) goTo(2);
+                else if (errors.terms_accepted || errors.payment_method || errors.reference_number || errors.proof_of_down_payment) goTo(2);
             },
         });
     };

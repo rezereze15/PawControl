@@ -36,6 +36,12 @@ class Appointment extends Model
     /** Non-refundable down payment (PHP) required to book. */
     public const DOWN_PAYMENT = 200;
 
+    /** How the down payment was sent (value => label). */
+    public const PAYMENT_METHODS = [
+        'bank' => 'Bank payment',
+        'ewallet' => 'E-wallet',
+    ];
+
     protected $fillable = [
         'ar_first_name',
         'ar_last_name',
@@ -46,6 +52,7 @@ class Appointment extends Model
         'proof_of_down_payment_path',
         'proof_of_down_payment_disk',
         'reference_number',
+        'payment_method',
         'status',
         'rejection_reason',
         'reviewed_by',

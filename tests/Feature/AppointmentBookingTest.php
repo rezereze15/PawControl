@@ -354,6 +354,7 @@ class AppointmentBookingTest extends TestCase
             'notes' => 'Wellness check',
             'app_date_time' => now()->addDay()->setTime(10, 0)->toDateTimeString(),
             'terms_accepted' => '1',
+            'payment_method' => 'ewallet',
             'reference_number' => '123456789',
             'proof_of_down_payment' => UploadedFile::fake()->createWithContent('receipt.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==')),
         ];

@@ -54,27 +54,6 @@ function SelectField({ label, value, onChange, children }) {
     </label>);
 }
 
-function RowMenu({ bill, open, onToggle, onView }) {
-    return (<div className="relative inline-block">
-      <button type="button" onClick={onToggle} aria-label={`Actions for ${bill.pet}'s billing`} aria-expanded={open} className="rounded-lg p-2 text-[#1a0a3c] transition hover:bg-paw-blue-soft focus:outline-none focus:ring-2 focus:ring-violet-300">
-        <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <circle cx="12" cy="5" r="2"/>
-          <circle cx="12" cy="12" r="2"/>
-          <circle cx="12" cy="19" r="2"/>
-        </svg>
-      </button>
-      {open && (<>
-          {/* Invisible backdrop so a click anywhere else closes the menu. */}
-          <button type="button" aria-hidden="true" tabIndex={-1} className="fixed inset-0 z-10 cursor-default" onClick={onToggle}/>
-          <div className="paw-pop paw-pop-left absolute right-full top-0 z-20 mr-1 w-40 overflow-hidden rounded-lg border border-gray-100 bg-white py-1 shadow-lg">
-            <button type="button" onClick={onView} className="block w-full px-4 py-2 text-left text-sm text-[#1a0a3c] hover:bg-paw-blue-soft">
-              View details
-            </button>
-          </div>
-        </>)}
-    </div>);
-}
-
 /**
  * Upcoming billed items for pets, from the database: a bill is created automatically
  * when a vet marks a visit as completed, priced from the services and supplies used.
@@ -88,7 +67,6 @@ export function ClerkBillings({ billings = [] }) {
     const [type, setType] = useState('All');
     const [showMore, setShowMore] = useState(false);
     const [page, setPage] = useState(1);
-    const [menuId, setMenuId] = useState(null);
     const [selectedId, setSelectedId] = useState(null);
 
     const speciesOptions = useMemo(() => uniqueSorted(billings.map((b) => b.species)), [billings]);
@@ -222,10 +200,7 @@ export function ClerkBillings({ billings = [] }) {
                 </td>
                 <td className="px-5 py-4 text-gray-600">{vetDisplayName(b.veterinarian)}</td>
                 <td className="px-5 py-4">
-                  <RowMenu bill={b} open={menuId === b.id} onToggle={() => setMenuId((id) => (id === b.id ? null : b.id))} onView={() => {
-                      setMenuId(null);
-                      setSelectedId(b.id);
-                  }}/>
+                  <button type="button" aria-label={`View ${b.pet}'s billing`} onClick={() => setSelectedId(b.id)} className="rounded-lg border border-paw-blue px-3 py-1.5 text-xs font-semibold text-paw-blue transition-colors hover:bg-paw-blue-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-paw-blue/40 focus-visible:ring-offset-2">View</button>
                 </td>
               </tr>))}
           </tbody>
