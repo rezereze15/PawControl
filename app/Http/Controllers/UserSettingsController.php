@@ -34,7 +34,7 @@ class UserSettingsController extends Controller
         abort_unless($path, 404);
 
         try {
-            $url = $this->storage->signedUrl(SupabaseStorage::profilePhotosBucket(), $path, 3600);
+            $url = $this->storage->cachedSignedUrl(SupabaseStorage::profilePhotosBucket(), $path, 3600);
         } catch (Throwable $exception) {
             Log::warning('Could not sign profile photo URL.', ['exception' => $exception->getMessage()]);
             abort(404);

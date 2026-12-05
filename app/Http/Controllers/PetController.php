@@ -79,7 +79,7 @@ class PetController extends Controller
 
         if ($pet->photo_disk === SupabaseStorage::DISK) {
             try {
-                $url = $this->storage->signedUrl(SupabaseStorage::petPhotosBucket(), $pet->photo_path, 3600);
+                $url = $this->storage->cachedSignedUrl(SupabaseStorage::petPhotosBucket(), $pet->photo_path, 3600);
             } catch (Throwable $exception) {
                 Log::warning('Could not sign pet photo URL.', ['pet' => $pet->petID, 'exception' => $exception->getMessage()]);
                 abort(404);

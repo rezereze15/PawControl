@@ -3,7 +3,7 @@ import SearchField from "@/Components/SearchField";
 import { PetAvatar } from "../../shared/dashboard/PetAvatar";
 import PatientRecordModal, { formatDate, formatTime } from "../components/PatientRecordModal";
 import TablePagination, { paginate } from "@/Components/TablePagination";
-import { LockIcon, RECORD_STATUSES, RecordStatusBadge, currentRecord, isTakenByOtherVet, isWaitingEmergency, lastVisit, nextVisit, selectLabel, statusRank } from "../../shared/dashboard/recordStatus";
+import { DIAGNOSIS_ACTIONS, LockIcon, RECORD_STATUSES, RecordStatusBadge, currentRecord, isTakenByOtherVet, isWaitingEmergency, lastVisit, nextVisit, selectLabel, statusRank } from "../../shared/dashboard/recordStatus";
 
 const PAGE_SIZE = 10;
 const control = "rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 focus:border-paw-blue focus:outline-none";
@@ -38,7 +38,7 @@ function Filter({ label, children, className = "" }) {
  * Used by vets and clerks. Status, service and date filters apply to individual records:
  * a pet is listed when at least one of its records matches.
  */
-export default function PatientRecords({ patients = [], onSelectRecord, selectingId, currentVetId }) {
+export default function PatientRecords({ patients = [], onSelectRecord, selectingId, currentVetId, onRequestAmendment }) {
     const [filters, setFilters] = useState(EMPTY_FILTERS);
     const [page, setPage] = useState(1);
     const [selectedId, setSelectedId] = useState(null);
@@ -81,7 +81,10 @@ export default function PatientRecords({ patients = [], onSelectRecord, selectin
     return (<div className="flex flex-col gap-6">
       <div>
         <h1 className="text-3xl font-extrabold text-[#1a0a3c]">Pet Medical Records</h1>
-        <p className="mt-1 text-sm text-gray-500">A record is created each time the clinic accepts an appointment.</p>
+        <p className="mt-1 text-sm text-gray-500">
+          A record is created each time the clinic accepts an appointment.
+          {onSelectRecord && " New records are selected from the Appointments module."}
+        </p>
       </div>
 
       <div className="flex flex-col gap-4 rounded-xl bg-white px-6 py-4 shadow-sm">
@@ -139,7 +142,7 @@ export default function PatientRecords({ patients = [], onSelectRecord, selectin
               </td></tr>)}
             {rows.map(({ patient: p, matching }) => {
                 // With record filters on, the action button works on a record that matches them.
-                // An Upcoming record has no shortcut here: the vet must View it, then Select it.
+                // An Upcoming record has no action here: it's selected from the Appointments module.
                 // Completed records are locked, so a pet with only those has View only.
                 const record = currentRecord(matching);
                 // Another vet's record: only they can work on it, so this vet just views it.
@@ -182,6 +185,7 @@ export default function PatientRecords({ patients = [], onSelectRecord, selectin
                   <div className="flex flex-col items-start gap-1">
                     <RecordStatusBadge status={p.status}/>
                     {emergencyWaiting && <span className="whitespace-nowrap rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-bold text-red-700">Emergency waiting</span>}
+                    {p.visits.some((v) => (v.amendments ?? []).some((a) => a.status === "Pending")) && <span className="whitespace-nowrap rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">Amendment pending</span>}
                     <span className={`text-xs ${handler === "You" ? "font-semibold text-paw-blue" : "text-gray-500"}`}>{handler}</span>
                   </div>
                 </td>
@@ -203,9 +207,9 @@ export default function PatientRecords({ patients = [], onSelectRecord, selectin
         </div>
         <TablePagination page={currentPage} pageCount={pageCount} pageSize={PAGE_SIZE} total={filtered.length} onPageChange={setPage}/>
       </div>
-      {selected && <PatientRecordModal patient={selected} onClose={() => setSelectedId(null)} selectingId={selectingId} currentVetId={currentVetId} onSelect={onSelectRecord && ((record) => {
-            // Selecting asks "Are you sure?" over this modal and keeps it open to show the new status.
-            if (record.recordStatus !== "Upcoming") setSelectedId(null);
+      {/* Start / Continue Diagnosis only: Upcoming records are selected from the Appointments module. */}
+      {selected && <PatientRecordModal patient={selected} onClose={() => setSelectedId(null)} selectingId={selectingId} currentVetId={currentVetId} actions={DIAGNOSIS_ACTIONS} onRequestAmendment={onRequestAmendment} onSelect={onSelectRecord && ((record) => {
+            setSelectedId(null);
             onSelectRecord(record);
         })}/>}
     </div>);

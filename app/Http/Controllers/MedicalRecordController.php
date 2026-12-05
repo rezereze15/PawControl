@@ -185,7 +185,7 @@ class MedicalRecordController extends Controller
         abort_unless(in_array($user->role, [Role::VETERINARIAN, Role::CLERK, Role::OWNER], true) || $ownsPet, 403);
 
         try {
-            $url = $this->storage->signedUrl(SupabaseStorage::medicalFilesBucket(), $file->path, 300);
+            $url = $this->storage->cachedSignedUrl(SupabaseStorage::medicalFilesBucket(), $file->path, 300);
         } catch (Throwable $exception) {
             Log::error('Could not sign medical file URL.', ['file' => $file->id, 'exception' => $exception->getMessage()]);
             abort(502, 'The file is temporarily unavailable.');

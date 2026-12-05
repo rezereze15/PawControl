@@ -7,6 +7,7 @@ use App\Models\Appointment;
 use App\Models\Billing;
 use App\Models\BillingItem;
 use App\Models\MedicalRecord;
+use App\Models\MedicalRecordAmendment;
 use App\Models\MedicalRecordFile;
 use App\Models\MedicalSupply;
 use App\Models\Pet;
@@ -347,24 +348,40 @@ class DashboardController extends Controller
         ];
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * Lazy like clerkProps(): the vet's actions reload only the props they change
+     * (e.g. selecting a record doesn't rebuild the diagnosis form's service list).
+     *
+     * @return array<string, mixed>
+     */
     private function veterinarianProps(User $user): array
     {
         // "Today" is the clinic's date (Asia/Manila), not the server's (UTC). Booked times are
         // stored as clinic wall-clock time, so compare dates directly.
         $clinicToday = now(config('app.clinic_timezone'))->toDateString();
 
-        $confirmed = Appointment::query()
-            ->with(['pet.owner', 'user', 'medicalRecord:id,appointment_id,status'])
-            ->where('status', Appointment::STATUS_CONFIRMED)
-            ->whereDate('app_date_time', '>=', $clinicToday)
-            ->orderBy('app_date_time')
-            ->get();
+        // Veterinarian Appointments module: every clerk-accepted appointment (emergency walk-ins
+        // included) from today on, soonest first. Earlier ones whose record nobody has selected
+        // yet stay listed too (they sort first), since Appointments is the only place to select them.
+        // Loaded once, by reference, and shared by the props below.
+        $loaded = null;
+        $queue = function () use (&$loaded, $clinicToday): Collection {
+            return $loaded ??= Appointment::query()
+                // The owner's name and phone come from `user` (or the walk-in fields on the pet).
+                ->with(['pet', 'user', 'medicalRecord:id,appointment_id,status,veterinarian_id', 'medicalRecord.veterinarian:id,name'])
+                ->where('status', Appointment::STATUS_CONFIRMED)
+                ->where(fn (Builder $query) => $query
+                    // A plain range (not DATE(...)) so the database can use the app_date_time index.
+                    ->where('app_date_time', '>=', $clinicToday.' 00:00:00')
+                    ->orWhereHas('medicalRecord', fn (Builder $record) => $record->where('status', MedicalRecord::STATUS_UPCOMING)))
+                ->orderBy('app_date_time')
+                ->orderBy('id')
+                ->get();
+        };
 
-        // Veterinarian Appointments module: only today's accepted appointments. A subset of
-        // $confirmed (same filters and order), so it's taken from there, not queried again.
-        $todays = $confirmed
-            ->filter(fn (Appointment $appointment) => $appointment->app_date_time->toDateString() === $clinicToday)
+        // Accepted appointments from today on (home cards, notifications): a subset of the queue.
+        $confirmed = fn (): Collection => $queue()
+            ->filter(fn (Appointment $appointment) => $appointment->app_date_time->toDateString() >= $clinicToday)
             ->values();
 
         $row = fn (Appointment $appointment) => [
@@ -388,16 +405,19 @@ class DashboardController extends Controller
             'status' => $appointment->status,
             ...$this->emergencyFields($appointment),
             ...$this->visitFields($appointment),
+            // Who selected the linked record, so the list can say "You" / "Dr. …".
+            'visitVeterinarianId' => $appointment->medicalRecord?->veterinarian_id,
+            'visitVeterinarian' => $appointment->medicalRecord?->veterinarian?->name,
         ];
 
         return [
-            'vetHome' => $this->vetHomeStats($confirmed, $user->id, $clinicToday),
-            'confirmedAppointments' => $confirmed->map($row)->values(),
-            'todaysAppointments' => $todays->map($row)->values(),
+            'vetHome' => fn () => $this->vetHomeStats($confirmed(), $user->id, $clinicToday),
+            'confirmedAppointments' => fn () => $confirmed()->map($row)->values(),
+            'vetAppointments' => fn () => $queue()->map($row)->values(),
             'clinicToday' => $clinicToday,
             // Every medical record (one per accepted appointment), grouped by pet.
-            'patientRecords' => $this->medicalRecordsByPet(MedicalRecord::query()),
-            'recordOptions' => $this->recordOptions(),
+            'patientRecords' => fn () => $this->medicalRecordsByPet(MedicalRecord::query()),
+            'recordOptions' => fn () => $this->recordOptions(),
         ];
     }
 
@@ -411,8 +431,10 @@ class DashboardController extends Controller
      */
     private function vetHomeStats(Collection $confirmed, int $vetId, string $clinicToday): array
     {
+        // A plain range (not DATE(...)), so the column is compared as stored, with no per-row function.
         $today = MedicalRecord::query()
-            ->whereDate('visit_date', $clinicToday)
+            ->where('visit_date', '>=', $clinicToday.' 00:00:00')
+            ->where('visit_date', '<', Carbon::parse($clinicToday)->addDay()->toDateString().' 00:00:00')
             ->get(['status', 'veterinarian_id']);
 
         $counts = $this->countsInOneQuery([
@@ -523,9 +545,90 @@ class DashboardController extends Controller
         // without rebuilding every pet's records.
         return [
             'petRecords' => fn () => $this->ownerPetRecords(),
-            'salesReport' => fn () => SalesReport::build($period),
+            // Corrections to completed records waiting for (or already given) the owner's decision.
+            'recordAmendments' => fn () => $this->recordAmendments(),
+            // The heaviest props are deferred: the page shows first, then each of these loads in
+            // its own parallel request (the owner lands on Home, which needs neither).
+            'salesReport' => Inertia::defer(fn () => SalesReport::build($period), 'sales'),
             // Who processed payments, handled pets and reviewed bookings (Staff Activity page).
-            'staffActivity' => fn () => StaffActivity::forOwner(),
+            'staffActivity' => Inertia::defer(fn () => StaffActivity::forOwner(), 'activity'),
+        ];
+    }
+
+    /**
+     * Every amendment request, pending ones first, then newest first: the clinic owner's
+     * Record Amendments module (approval queue and audit history).
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function recordAmendments(): Collection
+    {
+        return MedicalRecordAmendment::query()
+            ->with(['requester:id,name', 'reviewer:id,name', 'medicalRecord:id,pet_id,visit_date,service_type,status', 'medicalRecord.pet.owner:id,name'])
+            ->orderByRaw('CASE WHEN status = ? THEN 0 ELSE 1 END', [MedicalRecordAmendment::STATUS_PENDING])
+            ->latest()
+            ->latest('id')
+            ->get()
+            ->map(function (MedicalRecordAmendment $amendment) {
+                $record = $amendment->medicalRecord;
+
+                return [
+                    ...$this->amendmentFields($amendment),
+                    'medicalRecordId' => $record->id,
+                    'recordNumber' => $record->number(),
+                    'visitAt' => $record->visit_date->format(self::CLINIC_TIME),
+                    'type' => $record->service_type ?? 'Appointment',
+                    'petId' => $record->pet_id,
+                    'pet' => $record->pet?->petName ?? 'Unknown pet',
+                    'species' => $record->pet?->species,
+                    'breed' => $record->pet?->breed,
+                    'photo' => $this->petPhotoUrl($record->pet),
+                    'owner' => $record->pet?->ownerName(),
+                ];
+            })
+            ->values();
+    }
+
+    /**
+     * One amendment as staff see it (inside a record, and in the owner's module).
+     *
+     * @return array<string, mixed>
+     */
+    private function amendmentFields(MedicalRecordAmendment $amendment): array
+    {
+        return [
+            'id' => $amendment->id,
+            'field' => $amendment->field,
+            'fieldLabel' => $amendment->fieldLabel(),
+            'oldValue' => $amendment->old_value,
+            'newValue' => $amendment->new_value,
+            'reason' => $amendment->reason,
+            'status' => $amendment->status,
+            'requestedBy' => $amendment->requester?->name,
+            'requestedById' => $amendment->requested_by,
+            'requestedAt' => $amendment->created_at?->toIso8601String(),
+            'reviewedBy' => $amendment->reviewer?->name,
+            'reviewedAt' => $amendment->reviewed_at?->toIso8601String(),
+            'reviewNote' => $amendment->review_note,
+        ];
+    }
+
+    /**
+     * Relations a medical record needs for recordVisit(). Staff get every amendment with
+     * who asked and who reviewed; pet owners only the approved ones they may know about.
+     *
+     * @return array<int|string, mixed>
+     */
+    private function recordRelations(bool $forPetOwner = false): array
+    {
+        return [
+            ...self::RECORD_RELATIONS,
+            ...($forPetOwner
+                ? ['amendments' => fn ($query) => $query
+                    ->where('status', MedicalRecordAmendment::STATUS_APPROVED)
+                    ->whereNotIn('field', MedicalRecordAmendment::INTERNAL_FIELDS)
+                    ->select(['id', 'medical_record_id', 'field', 'status', 'reviewed_at', 'created_at'])]
+                : ['amendments.requester:id,name', 'amendments.reviewer:id,name']),
         ];
     }
 
@@ -536,7 +639,7 @@ class DashboardController extends Controller
             ->with([
                 'owner:id,name,email,phone',
                 'medicalRecords' => fn ($query) => $query
-                    ->with(self::RECORD_RELATIONS)
+                    ->with($this->recordRelations())
                     ->orderByDesc('visit_date'),
             ])
             ->orderBy('petID')
@@ -733,7 +836,7 @@ class DashboardController extends Controller
     private function medicalRecordsByPet(Builder $query, bool $forPetOwner = false): Collection
     {
         return $query
-            ->with(['pet.owner', 'appointment.user', ...self::RECORD_RELATIONS])
+            ->with(['pet.owner', 'appointment.user', ...$this->recordRelations($forPetOwner)])
             ->orderByDesc('visit_date')
             ->get()
             ->groupBy('pet_id')
@@ -802,6 +905,13 @@ class DashboardController extends Controller
             'status' => $record->appointment?->status,
             'isEmergency' => (bool) $record->appointment?->is_emergency,
             'chargesEmergencyFee' => $record->chargesEmergencyFee(),
+            // The linked booking, shown beside the vet's diagnosis form (clinic staff only).
+            ...($forPetOwner || $record->appointment === null ? [] : ['appointment' => [
+                'referenceNumber' => $record->appointment->reference_number,
+                'bookedAt' => $record->appointment->created_at?->toIso8601String(),
+                'representative' => trim($record->appointment->ar_first_name.' '.$record->appointment->ar_last_name) ?: null,
+                'isWalkIn' => $record->appointment->isWalkInWithoutAccount(),
+            ]]),
             'veterinarian' => $record->veterinarian?->name,
             'veterinarianId' => $record->veterinarian_id,
             'startedAt' => $record->started_at?->toIso8601String(),
@@ -826,6 +936,14 @@ class DashboardController extends Controller
                 'isImage' => $file->isImage(),
                 'size' => $file->size,
             ])->values(),
+            // When the record was last corrected (pet owners: only fields they can see).
+            'amendedAt' => $record->amendments
+                ->where('status', MedicalRecordAmendment::STATUS_APPROVED)
+                ->max(fn (MedicalRecordAmendment $amendment) => $amendment->reviewed_at?->toIso8601String()),
+            // The full audit trail is for clinic staff only.
+            ...($forPetOwner ? [] : [
+                'amendments' => $record->amendments->map(fn (MedicalRecordAmendment $amendment) => $this->amendmentFields($amendment))->values(),
+            ]),
         ];
     }
 

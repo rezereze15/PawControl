@@ -3,7 +3,7 @@ import { CalendarIcon } from "../../shared/dashboard/Icons";
 import { pawLogo } from "../../shared/dashboard/assets";
 import { PetAvatar } from "../../shared/dashboard/PetAvatar";
 import { formatPetAge } from "../../shared/dashboard/petAge";
-import { selectLabel } from "../../shared/dashboard/recordStatus";
+import { DIAGNOSIS_ACTIONS, selectLabel } from "../../shared/dashboard/recordStatus";
 import PatientRecordModal, { formatDate, formatTime } from "./PatientRecordModal";
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -46,7 +46,7 @@ function DateTimeLines({ date, time }) {
  * own records: My Active Diagnoses (Ongoing) and My Selected Records (Selected).
  * Every section has an empty state.
  */
-export default function VetHomeSection({ username, stats = {}, patients = [], onNavigate, onSelectRecord, selectingId, currentVetId }) {
+export default function VetHomeSection({ username, stats = {}, patients = [], onNavigate, onSelectRecord, selectingId, currentVetId, onRequestAmendment }) {
     const [viewing, setViewing] = useState(null); // { petId, recordId }
     // Records this vet selected, soonest visit first.
     const mine = patients
@@ -58,9 +58,9 @@ export default function VetHomeSection({ username, stats = {}, patients = [], on
     const viewingPatient = viewing ? patients.find((p) => p.id === viewing.petId) : null;
     const viewingRecord = viewingPatient?.visits.find((v) => v.id === viewing.recordId) ?? null;
     const view = ({ patient, record }) => setViewing({ petId: patient.id, recordId: record.id });
+    // Start / Continue Diagnosis: closes the popup and opens the form.
     const select = (record) => {
-        // Selecting asks "Are you sure?" over the modal and keeps it open to show the new status.
-        if (record.recordStatus !== "Upcoming") setViewing(null);
+        setViewing(null);
         onSelectRecord?.(record);
     };
 
@@ -68,7 +68,7 @@ export default function VetHomeSection({ username, stats = {}, patients = [], on
     const operations = stats.operationsToday ?? 0;
 
     return (<div className="flex flex-col gap-6">
-      {viewingPatient && <PatientRecordModal patient={viewingPatient} appointment={viewingRecord} onClose={() => setViewing(null)} onSelect={onSelectRecord && select} selectingId={selectingId} currentVetId={currentVetId}/>}
+      {viewingPatient && <PatientRecordModal patient={viewingPatient} appointment={viewingRecord} onClose={() => setViewing(null)} onSelect={onSelectRecord && select} selectingId={selectingId} currentVetId={currentVetId} actions={DIAGNOSIS_ACTIONS} onRequestAmendment={onRequestAmendment}/>}
 
       <h1 className="text-3xl font-extrabold text-[#1a0a3c]">Hi, Doc {username}!</h1>
 
@@ -129,7 +129,7 @@ export default function VetHomeSection({ username, stats = {}, patients = [], on
             </button>
           </div>
           {mySelected.length === 0
-            ? <EmptyState>You haven&apos;t selected any records. Select one from Pet Medical Records.</EmptyState>
+            ? <EmptyState>You haven&apos;t selected any records. Select one from Appointments.</EmptyState>
             : (<div className="flex flex-col gap-5">
               {mySelected.slice(0, 3).map(({ patient, record }) => (<div key={record.id} className="flex flex-col gap-2">
                   <div className="flex items-center gap-3">

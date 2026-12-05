@@ -4,6 +4,7 @@ namespace App\Services;
 
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
@@ -80,6 +81,22 @@ class SupabaseStorage
         }
 
         return str_starts_with($signed, 'http') ? $signed : $this->baseUrl().'/'.ltrim($signed, '/');
+    }
+
+    /**
+     * A signed URL, reused from the app cache while most of its lifetime is left.
+     *
+     * Signing is an HTTP round trip to Supabase, and a page full of pet photos asks for
+     * one per photo, every time. Reusing a URL for the first 75% of its life means repeat
+     * views skip that trip, and a handed-out URL is always valid for at least 25% of
+     * $seconds. Callers still run their own authorization check before calling this, so
+     * the cache never lets anyone see a file they couldn't open before.
+     */
+    public function cachedSignedUrl(string $bucket, string $path, int $seconds = 300): string
+    {
+        $key = 'supabase:signed:'.sha1($bucket."\n".$path."\n".$seconds);
+
+        return Cache::remember($key, (int) floor($seconds * 0.75), fn () => $this->signedUrl($bucket, $path, $seconds));
     }
 
     /**

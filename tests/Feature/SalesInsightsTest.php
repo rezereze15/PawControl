@@ -201,13 +201,13 @@ class SalesInsightsTest extends TestCase
         $this->visit($this->pet(), '2026-11-02 10:00:00', '2026-11-02 03:00:00');
         $owner = $this->user('owner');
 
-        $this->actingAs($owner)->get(route('dashboard.role', 'owner').'?period=month')
+        $this->actingAs($owner)->getInertiaProps(route('dashboard.role', 'owner').'?period=month', ['salesReport'])
             ->assertInertia(fn (Assert $page) => $page
                 ->where('salesReport.insights.visits', 1)
                 ->where('salesReport.insights.species.0.name', 'Dog')
             );
 
-        $this->actingAs($owner)->get(route('dashboard.role', 'owner').'?period=week')
+        $this->actingAs($owner)->getInertiaProps(route('dashboard.role', 'owner').'?period=week', ['salesReport'])
             ->assertInertia(fn (Assert $page) => $page
                 ->where('salesReport.insights.visits', 0)
                 ->where('salesReport.insights.species', [])

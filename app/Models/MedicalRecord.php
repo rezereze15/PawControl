@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
+use LogicException;
 
 /**
  * A pet's medical record for one accepted appointment.
@@ -153,6 +154,33 @@ class MedicalRecord extends Model
     public function files(): HasMany
     {
         return $this->hasMany(MedicalRecordFile::class)->orderBy('created_at');
+    }
+
+    /**
+     * Corrections requested after completion, oldest first (the audit trail).
+     *
+     * @return HasMany<MedicalRecordAmendment, $this>
+     */
+    public function amendments(): HasMany
+    {
+        return $this->hasMany(MedicalRecordAmendment::class)->orderBy('created_at')->orderBy('id');
+    }
+
+    /**
+     * The one sanctioned change to a Completed record: one clinical text field, from an
+     * amendment the clinic owner approved. Written as a query update, which deliberately
+     * skips the lock in booted(); the amendment row keeps the old text, reason and approver.
+     */
+    public function applyAmendment(MedicalRecordAmendment $amendment): void
+    {
+        if (! array_key_exists($amendment->field, MedicalRecordAmendment::FIELDS) || $amendment->medical_record_id !== $this->id) {
+            throw new LogicException('This amendment cannot be applied to this record.');
+        }
+
+        static::query()->whereKey($this->id)->update([
+            $amendment->field => $amendment->new_value,
+            'updated_at' => now(),
+        ]);
     }
 
     public function isUpcoming(): bool

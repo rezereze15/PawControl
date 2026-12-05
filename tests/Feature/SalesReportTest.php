@@ -99,7 +99,8 @@ class SalesReportTest extends TestCase
 
     private function ownerDashboard(string $query = '')
     {
-        return $this->actingAs($this->user('owner'))->get(route('dashboard.role', 'owner').$query);
+        // The sales report is deferred: load it the way the page does after the first paint.
+        return $this->actingAs($this->user('owner'))->getInertiaProps(route('dashboard.role', 'owner').$query, ['petRecords', 'recordAmendments', 'salesReport', 'staffActivity']);
     }
 
     public function test_month_totals_average_bill_and_change_use_paid_bills_in_clinic_time(): void
@@ -330,6 +331,24 @@ class SalesReportTest extends TestCase
                 ->missing('petRecords')
             )
         );
+    }
+
+    public function test_the_heavy_owner_props_load_after_the_first_paint(): void
+    {
+        $this->bill([['Consultation', 1, 800]], paidAt: '2026-11-23 02:00:00');
+
+        $this->actingAs($this->user('owner'))
+            ->get(route('dashboard.role', 'owner'))
+            ->assertInertia(fn (Assert $page) => $page
+                // The page itself comes back without them...
+                ->has('petRecords')
+                ->has('recordAmendments')
+                ->missing('salesReport')
+                ->missing('staffActivity')
+                // ...and each loads in its own follow-up request.
+                ->loadDeferredProps('sales', fn (Assert $reload) => $reload->where('salesReport.totals.revenue', 800)->missing('staffActivity'))
+                ->loadDeferredProps('activity', fn (Assert $reload) => $reload->has('staffActivity')->missing('salesReport'))
+            );
     }
 
     public function test_only_the_clinic_owner_gets_the_sales_report(): void

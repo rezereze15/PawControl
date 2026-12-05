@@ -60,12 +60,12 @@ class EmergencyVetWorkflowTest extends TestCase
         $this->assertTrue($record->visit_date->equalTo($appointment->app_date_time));
 
         $this->assertDashboard('Upcoming', null, fn (Assert $page) => $page
-            ->has('todaysAppointments', 1)
-            ->where('todaysAppointments.0.id', $appointment->id)
-            ->where('todaysAppointments.0.status', 'Confirmed')
-            ->where('todaysAppointments.0.medicalRecordId', $record->id)
+            ->has('vetAppointments', 1)
+            ->where('vetAppointments.0.id', $appointment->id)
+            ->where('vetAppointments.0.status', 'Confirmed')
+            ->where('vetAppointments.0.medicalRecordId', $record->id)
             // What the Appointments module's View button looks the record up by.
-            ->where('todaysAppointments.0.petId', $record->pet_id)
+            ->where('vetAppointments.0.petId', $record->pet_id)
             ->where('patientRecords.0.id', $record->pet_id)
             ->where('patientRecords.0.visits.0.appointmentId', $appointment->id)
             ->where('patientRecords.0.owner.name', $entry === 'walk_in' ? 'Maria Cruz' : 'Juana Reyes')
@@ -299,7 +299,7 @@ class EmergencyVetWorkflowTest extends TestCase
             ->get(route('dashboard.role', ['role' => 'veterinarian']))
             ->assertOk()
             ->assertInertia(function (Assert $page) use ($status, $vetId, $extra): void {
-                $page->where('todaysAppointments.0.visitStatus', $status)
+                $page->where('vetAppointments.0.visitStatus', $status)
                     ->where('patientRecords.0.status', $status)
                     ->where('patientRecords.0.visits.0.recordStatus', $status)
                     ->where('patientRecords.0.visits.0.veterinarianId', $vetId);

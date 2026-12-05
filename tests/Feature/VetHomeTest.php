@@ -103,36 +103,64 @@ class VetHomeTest extends TestCase
                 ->where('patientRecords', []));
     }
 
-    public function test_appointments_module_lists_only_todays_accepted_appointments_by_clinic_date(): void
+    public function test_appointments_module_lists_every_accepted_appointment_soonest_first_by_clinic_date(): void
     {
         // 8 PM UTC on Nov 25 is already 4 AM on Nov 26 at the clinic (Asia/Manila).
         config(['app.clinic_timezone' => 'Asia/Manila']);
         $this->travelTo('2026-11-25 20:00:00');
         $vet = $this->vet();
 
-        $this->visit('Today', now()->setDate(2026, 11, 26)->setTime(10, 0));                       // clinic today, accepted
-        $this->visit('Later', now()->setDate(2026, 11, 26)->setTime(15, 0));                       // clinic today, accepted
-        $this->visit('UtcToday', now()->setDate(2026, 11, 25)->setTime(15, 0));                    // clinic yesterday
-        $this->visit('Tomorrow', now()->setDate(2026, 11, 27)->setTime(9, 0));                     // clinic tomorrow
+        // Created out of order, to show the list is sorted by appointment time.
+        $this->visit('NextWeek', now()->setDate(2026, 12, 2)->setTime(9, 0));                       // later date
+        $this->visit('Tomorrow', now()->setDate(2026, 11, 27)->setTime(9, 0));                      // clinic tomorrow
+        $this->visit('Later', now()->setDate(2026, 11, 26)->setTime(15, 0));                        // clinic today
+        $this->visit('Today', now()->setDate(2026, 11, 26)->setTime(10, 0));                        // clinic today
+        $this->visit('Waiting', now()->setDate(2026, 11, 25)->setTime(15, 0));                      // clinic yesterday, never selected
+        $this->visit('Handled', now()->setDate(2026, 11, 25)->setTime(14, 0), recordStatus: 'Completed'); // clinic yesterday, done
         $this->visit('Pending', now()->setDate(2026, 11, 26)->setTime(11, 0), 'Pending', recordStatus: null); // not accepted
 
         $this->actingAs($vet)
             ->get(route('dashboard.role', ['role' => 'veterinarian']))
             ->assertInertia(fn (Assert $page) => $page
                 ->where('clinicToday', '2026-11-26')
-                ->has('todaysAppointments', 2)
-                ->where('todaysAppointments.0.pet', 'Today')
-                ->where('todaysAppointments.1.pet', 'Later'));
+                ->has('vetAppointments', 5)
+                // A past appointment still waiting to be selected comes first: Appointments is the only place to select it.
+                ->where('vetAppointments.0.pet', 'Waiting')
+                ->where('vetAppointments.1.pet', 'Today')
+                ->where('vetAppointments.2.pet', 'Later')
+                ->where('vetAppointments.3.pet', 'Tomorrow')
+                ->where('vetAppointments.4.pet', 'NextWeek')
+                ->where('vetAppointments.1.visitStatus', 'Upcoming')
+                // Home cards still count from today on.
+                ->where('vetHome.upcomingAppointments', 4)
+                ->where('vetHome.appointmentsToday', 2));
     }
 
-    public function test_appointments_module_is_empty_when_nothing_is_accepted_for_today(): void
+    public function test_appointments_module_includes_emergency_walk_ins_and_who_selected_each_record(): void
     {
-        $this->visit('Tomorrow', now()->addDay()->setTime(10, 0));
+        $vet = $this->vet();
+        $emergency = $this->visit('Emergency', now()->addHour(), recordStatus: 'Selected', handledBy: $vet);
+        $emergency->update(['is_emergency' => true]);
+
+        $this->actingAs($vet)
+            ->get(route('dashboard.role', ['role' => 'veterinarian']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('vetAppointments', 1)
+                ->where('vetAppointments.0.isEmergency', true)
+                ->where('vetAppointments.0.visitStatus', 'Selected')
+                ->where('vetAppointments.0.visitVeterinarianId', $vet->id)
+                ->where('vetAppointments.0.visitVeterinarian', $vet->name));
+    }
+
+    public function test_appointments_module_leaves_out_pending_and_past_handled_appointments(): void
+    {
         $this->visit('Waiting', now()->setTime(11, 0), 'Pending', recordStatus: null);
+        $this->visit('Done', now()->subDays(2), recordStatus: 'Completed');
+        $this->visit('Taken', now()->subDays(2), recordStatus: 'Selected');
 
         $this->actingAs($this->vet())
             ->get(route('dashboard.role', ['role' => 'veterinarian']))
-            ->assertInertia(fn (Assert $page) => $page->has('todaysAppointments', 0));
+            ->assertInertia(fn (Assert $page) => $page->has('vetAppointments', 0));
     }
 
     public function test_home_cards_use_the_clinic_date_early_in_the_morning(): void

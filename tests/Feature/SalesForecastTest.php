@@ -71,7 +71,8 @@ class SalesForecastTest extends TestCase
 
     private function ownerDashboard(string $query = '')
     {
-        return $this->actingAs($this->user('owner'))->get(route('dashboard.role', 'owner').$query);
+        // The sales report is deferred: load it the way the page does after the first paint.
+        return $this->actingAs($this->user('owner'))->getInertiaProps(route('dashboard.role', 'owner').$query, ['petRecords', 'recordAmendments', 'salesReport', 'staffActivity']);
     }
 
     public function test_the_revenue_forecast_waits_for_three_full_months(): void
