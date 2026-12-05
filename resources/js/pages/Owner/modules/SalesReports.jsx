@@ -9,6 +9,7 @@ import Skeleton from "@/Components/Skeleton";
 import ServicesTab, { ServicesSkeleton } from "../components/sales/ServicesTab";
 import ForecastsTab from "../components/sales/ForecastsTab";
 import InsightsTab, { InsightsSkeleton } from "../components/sales/InsightsTab";
+import SmartSuggestions from "../components/sales/SmartSuggestions";
 
 const PERIODS = [
     { id: "week", label: "This week" },
@@ -44,6 +45,18 @@ function OverviewSkeleton() {
           <div className="flex w-full flex-col gap-2">
             {[0, 1, 2].map((i) => <Skeleton key={i} className="h-3 w-full"/>)}
           </div>
+        </div>
+      </div>
+      <div className={`${CARD} flex flex-col gap-4`}>
+        <Skeleton className="h-4 w-40"/>
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+          {[0, 1].map((i) => (<div key={i} className="flex items-start gap-3">
+              <Skeleton className="size-9 flex-none rounded-[10px]"/>
+              <div className="flex flex-1 flex-col gap-1.5">
+                <Skeleton className="h-3.5 w-4/5"/>
+                <Skeleton className="h-3 w-3/5"/>
+              </div>
+            </div>))}
         </div>
       </div>
       <div className={`${CARD} flex flex-col gap-4`}>
@@ -121,6 +134,7 @@ export default function SalesReports({ report }) {
               <div className="min-w-0 lg:col-span-2"><RevenueChart report={report}/></div>
               <MoneyMix report={report}/>
             </div>
+            <SmartSuggestions suggestions={report.suggestions} hasData={report.totals.bills > 0 || report.insights.visits > 0}/>
             <LatestPayments payments={report.latestPayments}/>
           </>)}
 

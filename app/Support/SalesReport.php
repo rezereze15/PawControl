@@ -47,7 +47,7 @@ final class SalesReport
         $totals = self::totals($paid);
         $earlierTotals = self::totals(self::paidBills($earlierStart, $earlierEnd));
 
-        return [
+        $report = [
             'period' => $period,
             'today' => $now->toDateString(),
             'rangeLabel' => self::rangeLabel($start, $now),
@@ -68,6 +68,11 @@ final class SalesReport
             'forecast' => SalesForecast::build($now),
             'insights' => SalesInsights::build($start, $now, $paid),
         ];
+
+        // Last: the rules read the numbers above, so they need no queries of their own.
+        $report['suggestions'] = SalesSuggestions::build($report);
+
+        return $report;
     }
 
     public static function timezone(): string
