@@ -133,7 +133,7 @@
 .paw-customer-main .grid.lg\:grid-cols-3 .w-40 { width: 150px; }
 .paw-customer-main .grid.lg\:grid-cols-3 .w-14 { width: 52px; height: 52px; }
 .paw-customer-main .grid.lg\:grid-cols-3 .gap-4 { gap: 15px; }
-.paw-appointments-table-page { width: 100%; max-width: 1440px; min-width: 0; margin-inline: auto; container-type: inline-size; }
+.paw-appointments-table-page { width: 100%; min-width: 0; container-type: inline-size; }
 .paw-customer-main > .paw-appointments-table-page { gap: 22px; }
 .paw-customer-main .paw-appointments-table-page h1 { margin: 0; font-size: 32px; line-height: 1.15; }
 .paw-appointment-filter-grid { align-items: end; }
@@ -311,6 +311,9 @@
 :is(.paw-appointments-table-card, .paw-list-card) td span[class*="border-yellow-400"] { border-color: #fbbf24; background: #fff; color: #c27800; }
 :is(.paw-appointments-table-card, .paw-list-card) td span[class*="border-blue-400"] { border-color: #60a5fa; background: #fff; color: #2563eb; }
 :is(.paw-appointments-table-card, .paw-list-card) td span[class*="bg-red-400"] { background: #ff6269; }
+/* Slightly shorter rows (clerk Pet Medical Records). */
+.paw-list-card.paw-list-card-compact th { height: 48px; padding: 12px 18px; }
+.paw-list-card.paw-list-card-compact td { height: 62px; padding: 10px 18px; }
 :is(.paw-appointments-table-card, .paw-list-card) td span[class*="rounded-full"] { padding: 5px 12px; font-size: 11px; }
 :is(.paw-appointments-table-card, .paw-list-card) td .w-10.h-10 { width: 40px; height: 40px; }
 :is(.paw-appointments-table-card, .paw-list-card) td button.flex.flex-col { padding: 8px; }
