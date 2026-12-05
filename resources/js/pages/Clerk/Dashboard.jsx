@@ -59,7 +59,7 @@ export default function ClerkDashboard({ username, onLogout, profile, upcomingAp
         <FlashToast message={errors.appointment} tone="error" title="Could not update appointment"/>
         {emergencyOpen && <EmergencyWalkInModal onClose={() => setEmergencyOpen(false)}/>}
         {section === "home" && (<ClerkHomeSection username={username} appointments={upcomingAppointments} stats={clerkHome} onNavigate={setSection} onEmergency={openEmergency}/>)}
-          {section === "records" && <PatientRecords patients={patientRecords}/>}
+          {section === "records" && <PatientRecords patients={patientRecords} compact/>}
           {section === "appointments" && <ClerkAppointments appointments={upcomingAppointments} onEmergency={openEmergency}/>}
           {section === "billings" && <ClerkBillings billings={billings}/>}
           {section === "settings" && <UserSettings profile={profile}/>}

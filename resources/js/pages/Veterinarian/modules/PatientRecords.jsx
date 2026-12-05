@@ -38,7 +38,7 @@ function Filter({ label, children, className = "" }) {
  * Used by vets and clerks. Status, service and date filters apply to individual records:
  * a pet is listed when at least one of its records matches.
  */
-export default function PatientRecords({ patients = [], onSelectRecord, selectingId, currentVetId, onRequestAmendment }) {
+export default function PatientRecords({ patients = [], onSelectRecord, selectingId, currentVetId, onRequestAmendment, compact = false }) {
     const [filters, setFilters] = useState(EMPTY_FILTERS);
     const [page, setPage] = useState(1);
     const [selectedId, setSelectedId] = useState(null);
@@ -87,11 +87,11 @@ export default function PatientRecords({ patients = [], onSelectRecord, selectin
         </p>
       </div>
 
-      <div className="flex flex-col gap-4 rounded-xl bg-white px-6 py-4 shadow-sm">
-        <Filter label="Search">
-          <SearchField value={filters.search} onChange={setFilter("search")} placeholder="Search by pet name or owner name..." className="w-full rounded-lg border border-gray-300 py-2 pl-9 pr-4 text-sm focus:border-paw-blue focus:outline-none"/>
-        </Filter>
-        <div className="flex flex-wrap items-end gap-4">
+      <div className="rounded-xl bg-white px-6 py-4 shadow-sm">
+        <div className="flex flex-wrap items-end gap-4 xl:flex-nowrap">
+          <Filter label="Search" className="min-w-[14rem] flex-1">
+            <SearchField value={filters.search} onChange={setFilter("search")} placeholder="Search by pet name or owner name..." className="w-full rounded-lg border border-gray-300 py-2 pl-4 pr-9 text-sm focus:border-paw-blue focus:outline-none"/>
+          </Filter>
           <Filter label="Species">
             <select value={filters.species} onChange={onChange("species")} className={control}>
               <option value="All">All Species</option>
@@ -122,13 +122,13 @@ export default function PatientRecords({ patients = [], onSelectRecord, selectin
                 My records
               </button>
             </div>)}
-          {isFiltered && (<button type="button" onClick={() => { setFilters(EMPTY_FILTERS); setPage(1); }} className="pb-2 text-sm font-medium text-paw-blue hover:text-paw-blue-dark">
+          {isFiltered && (<button type="button" onClick={() => { setFilters(EMPTY_FILTERS); setPage(1); }} className="whitespace-nowrap pb-2 text-sm font-medium text-paw-blue hover:text-paw-blue-dark">
               Reset filters
             </button>)}
         </div>
       </div>
 
-      <div className="paw-list-card bg-white rounded-xl shadow-sm">
+      <div className={`paw-list-card bg-white rounded-xl shadow-sm ${compact ? "paw-list-card-compact" : ""}`}>
         <div className="overflow-x-auto">
         <table className="w-full min-w-[760px] text-sm">
           <thead>

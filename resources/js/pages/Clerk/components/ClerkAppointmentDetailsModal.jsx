@@ -153,6 +153,10 @@ export default function ClerkAppointmentDetailsModal({ appointment, onClose }) {
                   <p className="text-xs text-gray-500">Reference no.</p>
                   <p className="break-all font-mono text-base font-extrabold text-[#1a0a3c]">{appointment.referenceNumber}</p>
                 </div>
+                <div className="col-span-2">
+                  <p className="text-xs text-gray-500">Paid via</p>
+                  <p className="text-base font-extrabold text-[#1a0a3c]">{appointment.paymentMethod ?? "Not specified"}</p>
+                </div>
               </div>)}
             </div>
 

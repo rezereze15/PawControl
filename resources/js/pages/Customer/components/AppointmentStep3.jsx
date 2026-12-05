@@ -107,7 +107,7 @@ function AppointmentStep3({ data, setData, errors, onNext, onBack }) {
         </div>
         <div>
           <label htmlFor="appointment-notes" className="mb-2 block text-sm font-bold text-[#1a0a3c]">Pet concern or details <span className="font-normal text-gray-400">(optional)</span></label>
-          <textarea id="appointment-notes" maxLength={500} value={data.notes} onChange={(event) => setData("notes", event.target.value)} placeholder="Tell us what your pet needs — symptoms, behaviour, anything we should know" rows={3} className="w-full resize-y rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm text-[#1a0a3c] placeholder:text-gray-400 transition-colors focus:border-paw-blue focus:ring-2 focus:ring-paw-blue/15 focus:outline-none"/>
+          <textarea id="appointment-notes" maxLength={500} value={data.notes} onChange={(event) => setData("notes", event.target.value)} placeholder="Tell us what your pet needs — symptoms, behaviour, anything we should know" rows={1} className="field-sizing-content max-h-40 w-full resize-none rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm text-[#1a0a3c] placeholder:text-gray-400 transition-colors focus:border-paw-blue focus:ring-2 focus:ring-paw-blue/15 focus:outline-none"/>
           <div className="mt-1 flex justify-between gap-3 text-xs">
             <span className="text-red-600" role={errors.notes ? "alert" : undefined}>{errors.notes}</span>
             <span className="flex-none tabular-nums text-gray-400">{(data.notes ?? "").length}/500</span>

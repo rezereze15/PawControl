@@ -163,14 +163,7 @@ function CustomerAppointments({ appointments = [], onBookAppointment }) {
                                     <td className="px-5 py-4"><span className={`rounded-full border px-3 py-1 text-xs font-semibold ${appointmentStatusClass(appointment.status)}`}>{appointment.status || "Pending"}</span></td>
                                     <td className="whitespace-nowrap px-5 py-4 text-gray-400">Not assigned</td>
                                     <td className="px-5 py-4 text-center">
-                                        {/* Eye + "Review" button (same look as the clerk tables): opens the details in one click. */}
-                                        <button type="button" onClick={() => setSelectedAppointment(appointment)} aria-label={`Review ${appointment.pet}'s appointment`} className="inline-flex items-center gap-1.5 rounded-lg p-2 text-gray-500 transition hover:bg-paw-blue-soft hover:text-paw-blue focus:outline-none focus:ring-2 focus:ring-violet-300">
-                                            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-                                                <circle cx="12" cy="12" r="3"/>
-                                            </svg>
-                                            <span className="text-xs font-bold">Review</span>
-                                        </button>
+                                        <button type="button" onClick={() => setSelectedAppointment(appointment)} aria-label={`View ${appointment.pet}'s appointment`} className="rounded-lg border border-paw-blue px-3 py-1.5 text-xs font-semibold text-paw-blue transition-colors hover:bg-paw-blue-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-paw-blue/40 focus-visible:ring-offset-2">View</button>
                                     </td>
                                 </tr>
                             ))}

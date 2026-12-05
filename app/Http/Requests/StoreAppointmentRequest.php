@@ -45,6 +45,7 @@ class StoreAppointmentRequest extends FormRequest
                 },
             ],
             'terms_accepted' => ['accepted'],
+            'payment_method' => ['required', 'string', Rule::in(array_keys(\App\Models\Appointment::PAYMENT_METHODS))],
             'reference_number' => ['required', 'string', 'regex:/\A[0-9]+\z/', 'max:255', 'unique:appointments,reference_number'],
             'proof_of_down_payment' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:'.self::proofMaxKb()],
         ];
@@ -68,6 +69,8 @@ class StoreAppointmentRequest extends FormRequest
         return [
             'proof_of_down_payment.uploaded' => $tooLarge,
             'proof_of_down_payment.max' => $tooLarge,
+            'payment_method.required' => 'Please choose whether you paid by bank or e-wallet.',
+            'payment_method.in' => 'Please choose whether you paid by bank or e-wallet.',
             'reference_number.unique' => 'This reference number has already been used for a booking. If you just booked, check My Appointments, it may have already gone through.',
             'app_date_time.after_or_equal' => 'Appointments must be booked at least a day ahead. Please choose tomorrow or a later date.',
             'service_type.exists' => 'This service is not available. Please choose another one.',

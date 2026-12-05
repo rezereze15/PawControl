@@ -209,6 +209,7 @@ class DashboardController extends Controller
                 ->map(fn (Appointment $appointment) => [
                     'id' => $appointment->id,
                     'referenceNumber' => $appointment->reference_number,
+                    'paymentMethod' => Appointment::PAYMENT_METHODS[$appointment->payment_method] ?? null,
                     'owner' => $appointment->ownerName(),
                     'phone' => $appointment->ownerPhone() ?? '',
                     'email' => $appointment->ownerEmail() ?? '',

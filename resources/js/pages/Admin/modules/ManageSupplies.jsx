@@ -38,7 +38,7 @@ function AdminManageSupplies({ supplies = [], options = {} }) {
         <div className="flex flex-wrap items-end gap-4">
           <div className="min-w-[200px] flex-1">
             <label className="mb-1 block text-xs font-semibold text-gray-500">Search</label>
-            <SearchField value={search} onChange={setSearch} placeholder="Search by name or description..." className="w-full rounded-lg border border-gray-300 py-2 pl-9 pr-4 text-sm focus:border-[#3b0f8c] focus:outline-none focus:ring-1 focus:ring-[#3b0f8c]"/>
+            <SearchField value={search} onChange={setSearch} placeholder="Search by name or description..." className="w-full rounded-lg border border-gray-300 py-2 pl-4 pr-9 text-sm focus:border-[#3b0f8c] focus:outline-none focus:ring-1 focus:ring-[#3b0f8c]"/>
           </div>
           <div>
             <label htmlFor="supply-category-filter" className="mb-1 block text-xs font-semibold text-gray-500">Category</label>

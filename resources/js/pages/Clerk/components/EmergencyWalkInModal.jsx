@@ -105,7 +105,13 @@ function OwnerSearch({ selected, onSelect, error }) {
     }
 
     return (<div>
-      <input id="emergency-owner-search" type="search" className={input} value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => event.key === "Enter" && event.preventDefault()} placeholder="Search by name, email, username or phone…" autoComplete="off" autoFocus aria-describedby="emergency-owner-results"/>
+      <div className="relative">
+        <svg className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"/>
+          <path d="M21 21l-4.35-4.35" strokeLinecap="round"/>
+        </svg>
+        <input id="emergency-owner-search" type="search" className={`${input} pr-9!`}value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => event.key === "Enter" && event.preventDefault()} placeholder="Search by name, email, username or phone…" autoComplete="off" autoFocus aria-describedby="emergency-owner-results"/>
+      </div>
       <div id="emergency-owner-results" aria-live="polite" className="mt-2">
         {status === "loading" && (<div aria-busy="true">
             <p className="sr-only" role="status">Searching…</p>
