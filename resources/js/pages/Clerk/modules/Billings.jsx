@@ -54,25 +54,14 @@ function SelectField({ label, value, onChange, children }) {
     </label>);
 }
 
-function RowMenu({ bill, open, onToggle, onView }) {
-    return (<div className="relative inline-block">
-      <button type="button" onClick={onToggle} aria-label={`Actions for ${bill.pet}'s billing`} aria-expanded={open} className="rounded-lg p-2 text-[#1a0a3c] transition hover:bg-paw-blue-soft focus:outline-none focus:ring-2 focus:ring-violet-300">
-        <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <circle cx="12" cy="5" r="2"/>
-          <circle cx="12" cy="12" r="2"/>
-          <circle cx="12" cy="19" r="2"/>
-        </svg>
-      </button>
-      {open && (<>
-          {/* Invisible backdrop so a click anywhere else closes the menu. */}
-          <button type="button" aria-hidden="true" tabIndex={-1} className="fixed inset-0 z-10 cursor-default" onClick={onToggle}/>
-          <div className="paw-pop paw-pop-left absolute right-full top-0 z-20 mr-1 w-40 overflow-hidden rounded-lg border border-gray-100 bg-white py-1 shadow-lg">
-            <button type="button" onClick={onView} className="block w-full px-4 py-2 text-left text-sm text-[#1a0a3c] hover:bg-paw-blue-soft">
-              View details
-            </button>
-          </div>
-        </>)}
-    </div>);
+// Eye button: opens the billing details in one click.
+function ViewButton({ bill, onView }) {
+    return (<button type="button" onClick={onView} title="View details" aria-label={`View details for ${bill.pet}'s billing`} className="rounded-lg p-2 text-[#1a0a3c] transition hover:bg-paw-blue-soft focus:outline-none focus:ring-2 focus:ring-violet-300">
+      <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/>
+        <circle cx="12" cy="12" r="3"/>
+      </svg>
+    </button>);
 }
 
 /**
@@ -88,7 +77,6 @@ export function ClerkBillings({ billings = [] }) {
     const [type, setType] = useState('All');
     const [showMore, setShowMore] = useState(false);
     const [page, setPage] = useState(1);
-    const [menuId, setMenuId] = useState(null);
     const [selectedId, setSelectedId] = useState(null);
 
     const speciesOptions = useMemo(() => uniqueSorted(billings.map((b) => b.species)), [billings]);
@@ -222,10 +210,7 @@ export function ClerkBillings({ billings = [] }) {
                 </td>
                 <td className="px-5 py-4 text-gray-600">{vetDisplayName(b.veterinarian)}</td>
                 <td className="px-5 py-4">
-                  <RowMenu bill={b} open={menuId === b.id} onToggle={() => setMenuId((id) => (id === b.id ? null : b.id))} onView={() => {
-                      setMenuId(null);
-                      setSelectedId(b.id);
-                  }}/>
+                  <ViewButton bill={b} onView={() => setSelectedId(b.id)}/>
                 </td>
               </tr>))}
           </tbody>
