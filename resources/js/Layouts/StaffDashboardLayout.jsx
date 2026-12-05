@@ -20,7 +20,11 @@ export default function StaffDashboardLayout({ username, roleLabel, dashboardCla
           {navItems.map((item) => (<button key={item.id} onClick={() => onSectionChange(item.id)} className={`flex items-center gap-3 px-5 py-3 text-sm font-semibold text-left transition-colors ${section === item.id
                 ? "bg-orange-400 text-white"
                 : "text-gray-300 hover:bg-white/10 hover:text-white"}`}>
-              {item.icon}
+              <span className="relative flex">
+                {item.icon}
+                {/* Count of items waiting (e.g. pending amendments); stays visible when the sidebar is collapsed. */}
+                {item.badge > 0 && <span className="absolute -right-2 -top-2 min-w-4 rounded-full bg-red-500 px-1 text-center text-[10px] font-bold leading-4 text-white" aria-label={`${item.badge} waiting`}>{item.badge > 99 ? "99+" : item.badge}</span>}
+              </span>
               <span className="paw-sidebar-label">{item.label}</span>
             </button>))}
         </nav>

@@ -10,7 +10,7 @@ use App\Models\User;
 use Carbon\CarbonInterface;
 
 /**
- * "Who did what" for the admin's Staff Activity page (accountability).
+ * "Who did what" for the clinic owner's Staff Activity page (accountability).
  *
  * Read-only: everything here is already recorded when staff work, e.g.
  *  - billings.paid_by            the clerk who processed the payment
@@ -24,10 +24,14 @@ class StaffActivity
     /** Newest rows per list; plenty for a clinic, and keeps the page light. */
     private const LIMIT = 500;
 
-    private const CLINIC_TIMEZONE = 'Asia/Manila';
+    /** The clinic's timezone (config/app.php → clinic_timezone). */
+    private static function clinicTimezone(): string
+    {
+        return config('app.clinic_timezone');
+    }
 
     /** @return array<string, mixed> */
-    public static function forAdmin(): array
+    public static function forOwner(): array
     {
         return [
             'staff' => self::staff(),
@@ -74,7 +78,7 @@ class StaffActivity
                 'owner' => $billing->medicalRecord?->pet?->ownerName() ?? 'Unknown owner',
                 'amount' => (float) $billing->amount_paid,
                 // paid_at is the real moment of payment: show it on the clinic's clock.
-                ...self::moment($billing->paid_at->copy()->timezone(self::CLINIC_TIMEZONE)),
+                ...self::moment($billing->paid_at->copy()->timezone(self::clinicTimezone())),
                 'staffId' => $billing->paid_by,
                 'staffName' => $billing->payer?->name ?? 'Deleted account',
             ])
@@ -129,7 +133,7 @@ class StaffActivity
                 },
                 'reason' => $appointment->rejection_reason,
                 // reviewed_at is the real moment of the decision: show it on the clinic's clock.
-                ...self::moment($appointment->reviewed_at->copy()->timezone(self::CLINIC_TIMEZONE)),
+                ...self::moment($appointment->reviewed_at->copy()->timezone(self::clinicTimezone())),
                 'staffId' => $appointment->reviewed_by,
                 'staffName' => $appointment->reviewer?->name ?? 'Deleted account',
             ])

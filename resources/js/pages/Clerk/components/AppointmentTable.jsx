@@ -19,7 +19,8 @@ export function EmergencyTag({ walkIn, className = "" }) {
 
 /**
  * Appointment list. Clerk view: appointment status + visit status, and a Review action.
- * Veterinarian view: read-only list of accepted appointments, with no status UI.
+ * Veterinarian view: accepted appointments with a day label (`dayLabel`), the linked
+ * record's status and who handles it (`handler`), and a View action (where Select starts).
  */
 /** Placeholder rows in the table's shape, shown while the list is being refreshed. */
 function SkeletonRows({ veterinarianView, count = 5 }) {
@@ -40,7 +41,7 @@ function SkeletonRows({ veterinarianView, count = 5 }) {
         <td className="px-5 py-4"><Skeleton className="h-3.5 w-20"/></td>
         <td className="px-5 py-4"><Skeleton className="h-3.5 w-14"/></td>
         <td className="px-5 py-4"><Skeleton className="h-3.5 w-24"/></td>
-        {!veterinarianView && (<td className="px-5 py-4"><Skeleton className="h-6 w-20 rounded-full"/></td>)}
+        <td className="px-5 py-4"><Skeleton className="h-6 w-20 rounded-full"/></td>
         <td className="px-5 py-4"><Skeleton className="h-8 w-16 rounded-lg"/></td>
       </tr>));
 }
@@ -55,7 +56,7 @@ export default function AppointmentTable({ appointments, veterinarianView, onVie
             "Date",
             "Time",
             "Type",
-            ...(veterinarianView ? [] : ["Status"]),
+            veterinarianView ? "Record" : "Status",
             "Actions",
         ].map((h) => (<th key={h} className="px-5 py-4 text-left font-bold text-[#1a0a3c]">
                       {h}
@@ -65,7 +66,7 @@ export default function AppointmentTable({ appointments, veterinarianView, onVie
               <tbody className="divide-y divide-gray-100" aria-busy={loading}>
                 {loading && <SkeletonRows veterinarianView={veterinarianView}/>}
                 {!loading && appointments.length === 0 && (<tr>
-                    <td colSpan={veterinarianView ? 6 : 7} className="px-5 py-12 text-center text-sm text-gray-400">{emptyMessage}</td>
+                    <td colSpan={7} className="px-5 py-12 text-center text-sm text-gray-400">{emptyMessage}</td>
                   </tr>)}
                 {!loading && appointments.map((a) => (<tr key={a.id} className="hover:bg-gray-50 transition-colors">
                     <td className="px-5 py-4">
@@ -83,12 +84,21 @@ export default function AppointmentTable({ appointments, veterinarianView, onVie
                         </div>
                       </div>
                     </td>
-                    <td className="px-5 py-4 text-gray-600">{a.date}</td>
+                    <td className="px-5 py-4 text-gray-600">
+                      <span className="whitespace-nowrap">{a.date}</span>
+                      {a.dayLabel && <span className={`block text-xs font-semibold ${a.overdue ? "text-red-600" : a.dayLabel === "Today" ? "text-paw-blue" : "text-gray-400"}`}>{a.dayLabel}</span>}
+                    </td>
                     <td className="px-5 py-4 text-gray-600">{a.time}</td>
                     <td className="px-5 py-4 text-gray-600">
                       {a.type}
                       {a.isEmergency && <EmergencyTag walkIn={a.isWalkIn}/>}
                     </td>
+                    {veterinarianView && (<td className="px-5 py-4">
+                      <div className="flex flex-col items-start gap-1">
+                        <RecordStatusBadge status={a.visitStatus}/>
+                        {a.handler && <span className={`text-xs ${a.handler === "You" ? "font-semibold text-paw-blue" : "text-gray-500"}`}>{a.handler}</span>}
+                      </div>
+                    </td>)}
                     {!veterinarianView && (<td className="px-5 py-4">
                       <div className="flex flex-col items-start gap-1">
                         <StatusBadge className={`px-3 py-1 rounded-full text-xs font-semibold ${STATUS_BADGE[a.status] ?? ""}`}>
@@ -105,6 +115,7 @@ export default function AppointmentTable({ appointments, veterinarianView, onVie
                           <circle cx="12" cy="12" r="3"/>
                         </svg>
                         {!veterinarianView && a.status === "Pending" && <span className="text-xs font-bold">Review</span>}
+                        {veterinarianView && <span className="text-xs font-bold">View</span>}
                       </button>
                     </td>
                   </tr>))}

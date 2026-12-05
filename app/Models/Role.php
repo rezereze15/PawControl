@@ -46,12 +46,14 @@ class Role extends Model
         ],
         self::OWNER => [
             'View pet medical records',
+            'Approve or reject corrections to completed medical records',
             'View sales reports',
             'View payment proofs',
         ],
         self::VETERINARIAN => [
             'View confirmed appointments',
             'View pet medical records and visit history',
+            'Request corrections to medical records they completed',
         ],
         self::CLERK => [
             'Review appointment requests',

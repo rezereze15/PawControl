@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\CompressResponse;
 use App\Http\Middleware\EnsureUserHasRole;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -20,7 +21,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Trust the Cloudflare tunnel's X-Forwarded-* headers so URLs/redirects use https.
         $middleware->trustProxies(at: '*');
 
+        // Outermost in the web group: compresses the final page / Inertia JSON on the way out.
         $middleware->web(prepend: [
+            CompressResponse::class,
             UseCanonicalLocalHost::class,
         ]);
 

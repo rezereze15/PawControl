@@ -9,6 +9,7 @@ use App\Http\Controllers\BillingController;
 use App\Http\Controllers\ClerkEmergencyController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GoogleAuthController;
+use App\Http\Controllers\MedicalRecordAmendmentController;
 use App\Http\Controllers\MedicalRecordController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PetController;
@@ -114,9 +115,19 @@ Route::middleware(['auth', 'auth.session', EnsureProfileIsComplete::class])->gro
                 ->middleware('throttle:30,1')
                 ->name('files.store');
             Route::delete('/files/{file}', [MedicalRecordController::class, 'deleteFile'])->name('files.destroy');
+            // Corrections to a Completed record go through the clinic owner's approval.
+            Route::post('/amendments', [MedicalRecordAmendmentController::class, 'store'])
+                ->middleware('throttle:20,1')
+                ->name('amendments.store');
         });
         // Vets, clerks, the clinic owner, and the pet's own owner (checked in the controller).
         Route::get('/files/{file}', [MedicalRecordController::class, 'showFile'])->name('files.show');
+    });
+
+    // Clinic owner: approve or reject corrections to completed medical records.
+    Route::middleware('role:owner')->prefix('record-amendments/{amendment}')->name('record-amendments.')->group(function (): void {
+        Route::post('/approve', [MedicalRecordAmendmentController::class, 'approve'])->name('approve');
+        Route::post('/reject', [MedicalRecordAmendmentController::class, 'reject'])->name('reject');
     });
 
     // Pets

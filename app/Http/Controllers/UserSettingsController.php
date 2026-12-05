@@ -23,13 +23,18 @@ class UserSettingsController extends Controller
     public function showPhoto(Request $request, User $user): Response
     {
         $viewer = $request->user();
-        abort_unless($viewer->is($user) || $viewer->role === Role::ADMIN, 403);
+
+        // The clinic owner sees staff photos on the Staff Activity page (not customers' photos).
+        $isOwnerViewingStaff = $viewer->role === Role::OWNER
+            && in_array($user->role, [Role::CLERK, Role::VETERINARIAN], true);
+
+        abort_unless($viewer->is($user) || $viewer->role === Role::ADMIN || $isOwnerViewingStaff, 403);
 
         $path = $user->profile_photo_path;
         abort_unless($path, 404);
 
         try {
-            $url = $this->storage->signedUrl(SupabaseStorage::profilePhotosBucket(), $path, 3600);
+            $url = $this->storage->cachedSignedUrl(SupabaseStorage::profilePhotosBucket(), $path, 3600);
         } catch (Throwable $exception) {
             Log::warning('Could not sign profile photo URL.', ['exception' => $exception->getMessage()]);
             abort(404);

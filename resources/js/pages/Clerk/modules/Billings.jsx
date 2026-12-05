@@ -54,6 +54,17 @@ function SelectField({ label, value, onChange, children }) {
     </label>);
 }
 
+// Eye + "Review" button (same look as the clerk appointment table): opens the billing details in one click.
+function ViewButton({ bill, onView }) {
+    return (<button type="button" onClick={onView} aria-label={`Review ${bill.pet}'s billing`} className="flex w-fit items-center gap-1.5 rounded-lg p-2 text-gray-500 transition hover:bg-paw-blue-soft hover:text-paw-blue focus:outline-none focus:ring-2 focus:ring-violet-300">
+      <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+        <circle cx="12" cy="12" r="3"/>
+      </svg>
+      <span className="text-xs font-bold">Review</span>
+    </button>);
+}
+
 /**
  * Upcoming billed items for pets, from the database: a bill is created automatically
  * when a vet marks a visit as completed, priced from the services and supplies used.
@@ -200,7 +211,7 @@ export function ClerkBillings({ billings = [] }) {
                 </td>
                 <td className="px-5 py-4 text-gray-600">{vetDisplayName(b.veterinarian)}</td>
                 <td className="px-5 py-4">
-                  <button type="button" aria-label={`View ${b.pet}'s billing`} onClick={() => setSelectedId(b.id)} className="rounded-lg border border-paw-blue px-3 py-1.5 text-xs font-semibold text-paw-blue transition-colors hover:bg-paw-blue-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-paw-blue/40 focus-visible:ring-offset-2">View</button>
+                  <ViewButton bill={b} onView={() => setSelectedId(b.id)}/>
                 </td>
               </tr>))}
           </tbody>

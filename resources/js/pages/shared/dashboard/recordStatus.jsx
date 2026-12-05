@@ -49,6 +49,23 @@ export const isTakenByOtherVet = (record, vetId) => record?.veterinarianId != nu
  */
 export const isWaitingEmergency = (record) => Boolean(record?.isEmergency) && record.recordStatus === "Upcoming";
 
+/**
+ * Where each vet action lives. The first step (View → Select an Upcoming record) is only
+ * in the Appointments module; Start / Continue Diagnosis stay in Pet Medical Records and Home.
+ */
+export const SELECT_ACTIONS = ["Upcoming"];
+export const DIAGNOSIS_ACTIONS = ["Selected", "Ongoing"];
+
+/**
+ * Vet dashboard props that selecting / starting / saving a record changes. Reloading only
+ * these (an Inertia partial reload) skips rebuilding everything else on the page.
+ */
+export const RECORD_STATUS_RELOAD = ["patientRecords", "vetAppointments", "vetHome", "confirmedAppointments", "flash"];
+/** Saving the diagnosis form also moves stock, which the form's supply list shows. */
+export const RECORD_SAVE_RELOAD = [...RECORD_STATUS_RELOAD, "recordOptions"];
+/** Attaching or removing a file changes only the record itself. */
+export const RECORD_FILES_RELOAD = ["patientRecords", "flash"];
+
 /** Label of the vet's button for a record in this status, or null when there is none (locked). */
 export function selectLabel(status) {
     if (status === "Upcoming") return "Select";

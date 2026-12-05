@@ -99,9 +99,19 @@ export function adminNotifications(lowStockSupplies = []) {
 }
 
 /** Owner: pets with a visit at the clinic today. */
-export function ownerNotifications(petRecords = []) {
+export function ownerNotifications(petRecords = [], amendments = []) {
     const today = localDay();
-    return petRecords
+    // Corrections waiting for the owner's decision come first.
+    const pending = amendments
+        .filter((a) => a.status === "Pending")
+        .map((a) => ({
+            id: `amendment-${a.id}`,
+            title: `Correction requested: ${a.pet}`,
+            body: `Dr. ${a.requestedBy ?? "—"} · ${a.fieldLabel} · ${a.recordNumber}`,
+            tone: "info",
+            section: "amendments",
+        }));
+    const visits = petRecords
         .filter((p) => p.status === "Ongoing")
         .map((p) => ({
             id: `pet-${p.id}-visit-${today}`,
@@ -110,4 +120,5 @@ export function ownerNotifications(petRecords = []) {
             tone: "info",
             section: "records",
         }));
+    return [...pending, ...visits];
 }

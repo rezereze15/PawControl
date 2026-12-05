@@ -118,7 +118,7 @@ class AppointmentController extends Controller
 
         if ($appointment->proof_of_down_payment_disk === SupabaseStorage::DISK) {
             try {
-                $url = $this->storage->signedUrl(SupabaseStorage::paymentProofsBucket(), $path, 300);
+                $url = $this->storage->cachedSignedUrl(SupabaseStorage::paymentProofsBucket(), $path, 300);
             } catch (Throwable $exception) {
                 Log::error('Could not sign proof of payment URL.', ['appointment' => $appointment->id, 'exception' => $exception->getMessage()]);
                 abort(502, 'The proof of payment is temporarily unavailable.');

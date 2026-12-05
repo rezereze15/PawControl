@@ -254,7 +254,7 @@ class ClerkEmergencyWalkInTest extends TestCase
             $this->actingAs(User::factory()->create(['role' => 'veterinarian', 'status' => 'Active']))
                 ->get(route('dashboard.role', ['role' => 'veterinarian']))
                 ->assertInertia(fn (Assert $page) => $page
-                    ->where('todaysAppointments', fn ($rows) => collect($rows)->contains(fn ($row) => $row['id'] === $appointment->id
+                    ->where('vetAppointments', fn ($rows) => collect($rows)->contains(fn ($row) => $row['id'] === $appointment->id
                         && $row['startsAt'] === str_replace(' ', 'T', $clinicTime))));
         }
     }

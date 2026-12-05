@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { router, useForm } from "@inertiajs/react";
 import { PetAvatar } from "../../shared/dashboard/PetAvatar";
-import { RecordStatusBadge } from "../../shared/dashboard/recordStatus";
+import { RECORD_FILES_RELOAD, RECORD_SAVE_RELOAD, RecordStatusBadge } from "../../shared/dashboard/recordStatus";
 import { RecordFiles, formatDate, formatTime } from "./PatientRecordModal";
 import ConfirmDialog from "./ConfirmDialog";
+import { formatPetAge } from "../../shared/dashboard/petAge";
 
 const input = "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800 focus:border-[#3b0f8c] focus:outline-none focus:ring-1 focus:ring-[#3b0f8c]";
 const peso = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" });
@@ -25,6 +26,67 @@ function Section({ title, hint, children }) {
       </div>
       {children}
     </section>);
+}
+
+function Detail({ label, children }) {
+    if (children === null || children === undefined || children === "") return null;
+    return (<div className="grid grid-cols-[84px_1fr] items-start gap-2 py-1 text-sm">
+      <dt className="text-xs text-gray-500">{label}</dt>
+      <dd className="min-w-0 break-words font-semibold text-[#1a0a3c]">{children}</dd>
+    </div>);
+}
+
+/** The appointment behind this record, kept beside the form so the vet can refer to it while encoding. */
+function AppointmentDetails({ patient, record }) {
+    const appointment = record.appointment ?? {};
+    const emergency = Boolean(record.isEmergency);
+    const owner = patient.owner ?? {};
+    const representative = appointment.representative && appointment.representative !== owner.name ? appointment.representative : null;
+    return (<aside aria-labelledby="record-appointment-title" className={`flex flex-col gap-4 rounded-2xl border p-5 shadow-sm lg:sticky lg:top-0 ${emergency ? "border-red-200 bg-red-50/40" : "border-violet-100 bg-violet-50/40"}`}>
+      <div className="flex items-start justify-between gap-2">
+        <h3 id="record-appointment-title" className="text-base font-extrabold text-[#1a0a3c]">Appointment Details</h3>
+        <span className={`flex-shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${emergency ? "bg-red-100 text-red-700" : "bg-violet-100 text-[#3b0f8c]"}`}>
+          {emergency ? (appointment.isWalkIn ? "Emergency · Walk-in" : "Emergency") : "Regular"}
+        </span>
+      </div>
+
+      <dl>
+        <Detail label="Date">{formatDate(record.startsAt, { weekday: "short", month: "short", day: "numeric", year: "numeric" })}</Detail>
+        <Detail label="Time">{formatTime(record.startsAt)}</Detail>
+        <Detail label="Service">{record.type}</Detail>
+        <Detail label="Reference">{appointment.referenceNumber && <span className="font-mono">{appointment.referenceNumber}</span>}</Detail>
+        <Detail label="Booked">{appointment.bookedAt && formatDate(appointment.bookedAt, { month: "short", day: "numeric", year: "numeric" })}</Detail>
+      </dl>
+
+      <div className="border-t border-black/5 pt-3">
+        <p className="mb-1 text-[11px] font-bold uppercase tracking-wider text-gray-500">Pet</p>
+        <dl>
+          <Detail label="Name">{patient.name}</Detail>
+          <Detail label="Species">{[patient.species, patient.breed].filter(Boolean).join(" · ")}</Detail>
+          <Detail label="Sex">{patient.sex}</Detail>
+          <Detail label="Age">{formatPetAge(patient, { suffix: false })}</Detail>
+          <Detail label="Weight">{patient.weight != null && patient.weight !== "" ? `${Number(patient.weight)} kg` : null}</Detail>
+        </dl>
+      </div>
+
+      <div className="border-t border-black/5 pt-3">
+        <p className="mb-1 text-[11px] font-bold uppercase tracking-wider text-gray-500">Owner</p>
+        <dl>
+          <Detail label="Name">{owner.name}</Detail>
+          <Detail label="Phone">{owner.phone}</Detail>
+          <Detail label="Brought by">{representative}</Detail>
+        </dl>
+      </div>
+
+      <div className={`rounded-xl px-3.5 py-3 ${emergency ? "bg-red-100/70" : "bg-white"}`}>
+        <p className={`mb-1 text-[11px] font-bold uppercase tracking-wider ${emergency ? "text-red-700" : "text-[#5b4b8a]"}`}>
+          {emergency ? "Emergency symptoms" : "Owner's concern / reason for visit"}
+        </p>
+        <p className={`whitespace-pre-line text-sm leading-relaxed ${emergency ? "text-red-900" : "text-[#2e2944]"}`}>
+          {record.notes?.trim() || <span className="italic text-gray-400">No concern was given.</span>}
+        </p>
+      </div>
+    </aside>);
 }
 
 // Instant checks; the server (UpdateMedicalRecordRequest + stock lock) checks everything again.
@@ -165,6 +227,7 @@ export default function MedicalRecordEditor({ patient, record, options = {}, onC
         form.put(`/medical-records/${record.id}`, {
             preserveScroll: true,
             preserveState: true,
+            only: RECORD_SAVE_RELOAD,
             onSuccess: onClose,
             // Server-side errors (e.g. stock ran out meanwhile) show in the form, so close the prompt.
             onError: () => setConfirmingComplete(false),
@@ -182,7 +245,7 @@ export default function MedicalRecordEditor({ patient, record, options = {}, onC
         }
         upload.clearErrors();
         upload.transform(() => ({ file }));
-        upload.post(`/medical-records/${record.id}/files`, { forceFormData: true, preserveScroll: true, preserveState: true });
+        upload.post(`/medical-records/${record.id}/files`, { forceFormData: true, preserveScroll: true, preserveState: true, only: RECORD_FILES_RELOAD });
     }
 
     function removeFile(file) {
@@ -190,6 +253,7 @@ export default function MedicalRecordEditor({ patient, record, options = {}, onC
         router.delete(`/medical-records/${record.id}/files/${file.id}`, {
             preserveScroll: true,
             preserveState: true,
+            only: RECORD_FILES_RELOAD,
             onFinish: () => setRemovingFileId(null),
         });
     }
@@ -200,7 +264,7 @@ export default function MedicalRecordEditor({ patient, record, options = {}, onC
     return (<div className="paw-modal-backdrop" onMouseDown={(event) => {
             if (event.target === event.currentTarget && !busy) onClose();
         }}>
-      <section role="dialog" aria-modal="true" aria-labelledby="record-editor-title" className="paw-pet-modal" style={{ width: "min(100%, 860px)" }}>
+      <section role="dialog" aria-modal="true" aria-labelledby="record-editor-title" className="paw-pet-modal" style={{ width: "min(100%, 1120px)", maxHeight: "min(92vh, 920px)" }}>
         <header className="paw-pet-modal-header">
           <div className="flex min-w-0 items-center gap-3">
             <PetAvatar name={patient.name} photo={patient.photo} size="md"/>
@@ -220,11 +284,12 @@ export default function MedicalRecordEditor({ patient, record, options = {}, onC
           </button>
         </header>
 
-        <div className="paw-pet-modal-body flex flex-col gap-5">
-          {record.notes && (<p className={`rounded-xl px-4 py-3 text-sm ${record.isEmergency ? "bg-red-50 text-red-800" : "bg-violet-50 text-[#3b0f8c]"}`}>
-              <span className="font-bold">{record.isEmergency ? "Emergency symptoms: " : "Owner's concern: "}</span>{record.notes}
-            </p>)}
+        <div className="paw-pet-modal-body grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <div className="lg:order-2 lg:self-stretch">
+            <AppointmentDetails patient={patient} record={record}/>
+          </div>
 
+          <div className="flex min-w-0 flex-col gap-5 lg:order-1">
           <Section title="Medical Record Encoding">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               {TEXT_FIELDS.map((field) => (<div key={field.key} className={field.key === "diagnosis" ? "md:col-span-2" : ""}>
@@ -297,6 +362,7 @@ export default function MedicalRecordEditor({ patient, record, options = {}, onC
               {upload.errors.file && <p className="mt-1 text-xs text-red-600" role="alert">{upload.errors.file}</p>}
             </div>
           </Section>
+          </div>
         </div>
 
         <footer className="paw-pet-modal-footer">

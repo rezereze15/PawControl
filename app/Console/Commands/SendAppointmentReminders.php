@@ -5,7 +5,6 @@ namespace App\Console\Commands;
 use App\Mail\AppointmentReminderMail;
 use App\Models\Appointment;
 use Illuminate\Console\Command;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
@@ -20,14 +19,11 @@ class SendAppointmentReminders extends Command
 
     protected $description = 'Email pet owners a reminder for confirmed appointments in the next 24 hours';
 
-    /** The clinic's local timezone. */
-    private const CLINIC_TIMEZONE = 'Asia/Manila';
-
     public function handle(): int
     {
         // Appointment times are saved as the clinic's clock time (a 6:00 PM booking is stored
         // as 18:00), so compare them with the clinic's current clock time, not the server's UTC.
-        $clinicNow = Carbon::parse(now(self::CLINIC_TIMEZONE)->format('Y-m-d H:i:s'), config('app.timezone'));
+        $clinicNow = Appointment::clinicNow();
 
         $sent = $failed = 0;
 

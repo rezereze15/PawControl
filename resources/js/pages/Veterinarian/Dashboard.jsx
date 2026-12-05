@@ -11,8 +11,9 @@ import VetAppointments from './modules/VetAppointments';
 import PatientRecords from './modules/PatientRecords';
 import MedicalRecordEditor from './components/MedicalRecordEditor';
 import ConfirmSelectDialog from './components/ConfirmSelectDialog';
-import { isLocked, isTakenByOtherVet } from '../shared/dashboard/recordStatus';
-export default function VeterinarianDashboard({ username, onLogout, profile, flash, confirmedAppointments = [], todaysAppointments = [], clinicToday, patientRecords = [], recordOptions = {}, vetHome = {} }) {
+import AmendmentRequestDialog from './components/AmendmentRequestDialog';
+import { RECORD_STATUS_RELOAD, isLocked, isTakenByOtherVet } from '../shared/dashboard/recordStatus';
+export default function VeterinarianDashboard({ username, onLogout, profile, flash, confirmedAppointments = [], vetAppointments = [], clinicToday, patientRecords = [], recordOptions = {}, vetHome = {} }) {
     const [section, setSection] = useState("home");
     const [editingId, setEditingId] = useState(null);
     const [selectingId, setSelectingId] = useState(null);
@@ -27,9 +28,15 @@ export default function VeterinarianDashboard({ username, onLogout, profile, fla
     // Which answer the vet gave in "Select this record?" (for the button's busy text).
     const [startingNow, setStartingNow] = useState(false);
 
+    // "Request Amendment" on a Completed record this vet completed (opens over the record popup).
+    const [amendingId, setAmendingId] = useState(null);
+    const amendingPatient = amendingId ? patientRecords.find((p) => p.visits.some((v) => v.id === amendingId)) : null;
+    const amendingRecord = amendingPatient?.visits.find((v) => v.id === amendingId && isLocked(v.recordStatus)) ?? null;
+    const requestAmendment = (record) => setAmendingId(record.id);
+
     /**
-     * The vet's action on a record, opened from the pet record modal:
-     * Upcoming → "Select this record?" → "Select & start diagnosis" (Ongoing, form opens)
+     * The vet's action on a record:
+     * Upcoming (Appointments module: View → Select) → "Select this record?" → "Select & start diagnosis" (Ongoing, form opens)
      *   or "Just select for later" (Selected, waits in My Selected Records);
      * Selected → "Start Diagnosis" → Ongoing, opened in edit mode;
      * Ongoing → opened in edit mode. Completed records are locked: nothing happens.
@@ -53,6 +60,7 @@ export default function VeterinarianDashboard({ username, onLogout, profile, fla
         router.post(`/medical-records/${id}/start`, {}, {
             preserveScroll: true,
             preserveState: true,
+            only: RECORD_STATUS_RELOAD,
             onSuccess: () => setEditingId(id),
             onFinish: () => setSelectingId(null),
         });
@@ -67,6 +75,7 @@ export default function VeterinarianDashboard({ username, onLogout, profile, fla
         router.post(`/medical-records/${id}/select`, {}, {
             preserveScroll: true,
             preserveState: true,
+            only: RECORD_STATUS_RELOAD,
             onSuccess: () => {
                 selected = true;
                 setConfirmingId(null);
@@ -108,10 +117,11 @@ export default function VeterinarianDashboard({ username, onLogout, profile, fla
     ];
     return (<StaffDashboardLayout username={username} roleLabel="Veterinarian" dashboardClassName="paw-vet-dashboard" logoSrc={bigpawLogo} logoAlt="BigPaw" avatarSrc={profile?.photoUrl} navItems={navItems} section={section} onSectionChange={setSection} sidebarOpen={sidebarOpen} onToggleSidebar={() => setSidebarOpen((open) => !open)} onLogout={onLogout} notifications={veterinarianNotifications(confirmedAppointments)} notificationKey={`paw-notifications-read:${profile?.id ?? username}`}>
         <FlashToast message={flash?.success}/>
-        {section === "home" && <VetHomeSection username={username} stats={vetHome} patients={patientRecords} onNavigate={setSection} onSelectRecord={selectRecord} selectingId={selectingId} currentVetId={profile?.id}/>}
-          {section === "records" && <PatientRecords patients={patientRecords} onSelectRecord={selectRecord} selectingId={selectingId} currentVetId={profile?.id}/>}
-          {section === "appointments" && <VetAppointments appointments={todaysAppointments} today={clinicToday} patients={patientRecords}/>}
+        {section === "home" && <VetHomeSection username={username} stats={vetHome} patients={patientRecords} onNavigate={setSection} onSelectRecord={selectRecord} selectingId={selectingId} currentVetId={profile?.id} onRequestAmendment={requestAmendment}/>}
+          {section === "records" && <PatientRecords patients={patientRecords} onSelectRecord={selectRecord} selectingId={selectingId} currentVetId={profile?.id} onRequestAmendment={requestAmendment}/>}
+          {section === "appointments" && <VetAppointments appointments={vetAppointments} today={clinicToday} patients={patientRecords} onSelectRecord={selectRecord} selectingId={selectingId} currentVetId={profile?.id}/>}
           {confirmingRecord && <ConfirmSelectDialog patient={confirmingPatient} record={confirmingRecord} busy={selectingId === confirmingRecord.id} startingNow={startingNow} onStart={() => confirmSelect(true)} onSelectOnly={() => confirmSelect(false)} onCancel={() => setConfirmingId(null)}/>}
+          {amendingRecord && <AmendmentRequestDialog key={amendingRecord.id} patient={amendingPatient} record={amendingRecord} onClose={() => setAmendingId(null)}/>}
           {editingRecord && <MedicalRecordEditor key={editingRecord.id} patient={editingPatient} record={editingRecord} options={recordOptions} onClose={() => setEditingId(null)}/>}
           {section === "settings" && <UserSettings profile={profile}/>}
     </StaffDashboardLayout>);

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { formatPetAge } from "../../shared/dashboard/petAge";
 import { PetAvatar } from "../../shared/dashboard/PetAvatar";
+import { AmendmentHistory } from "../../shared/dashboard/amendments";
 import { LockIcon, RecordStatusBadge, currentRecord, isLocked, isTakenByOtherVet, isWaitingEmergency, nextVisit, selectLabel } from "../../shared/dashboard/recordStatus";
 
 export function formatDate(iso, options = { month: "long", day: "numeric", year: "numeric" }) {
@@ -91,18 +92,34 @@ function Chips({ title, items, tone = "plain" }) {
     </div>);
 }
 
+/** Every status a vet can act on; screens pass the ones they offer as `actions`. */
+export const ALL_VET_ACTIONS = ["Upcoming", "Selected", "Ongoing"];
+
+/** The note beside the button, when this screen offers it. */
+const ACTION_NOTES = {
+    Upcoming: "Not assigned yet. Selecting it makes it yours.",
+    Selected: "Selected by you. It's waiting in My Selected Records.",
+    Ongoing: "Diagnosis in progress. Your saved findings show here.",
+};
+
+/** Where to go instead, when this screen doesn't offer the button. */
+const ACTION_ELSEWHERE = {
+    Upcoming: "Not assigned yet. Select it from the Appointments module.",
+    Selected: "Selected by you. Start the diagnosis from My Selected Records or Pet Medical Records.",
+    Ongoing: "Diagnosis in progress. Continue it from Pet Medical Records or My Active Diagnoses.",
+};
+
 /**
- * What a vet can do with a record, as one clear line and (when allowed) one button:
- * nothing for Completed records, view-only for another vet's.
+ * What a vet can do with a record, as one clear line and (when this screen offers it)
+ * one button: nothing for Completed records, view-only for another vet's.
  */
-function vetAction(visit, currentVetId) {
+function vetAction(visit, currentVetId, actions) {
     if (isLocked(visit.recordStatus)) return null;
-    if (isTakenByOtherVet(visit, currentVetId)) return { note: `Dr. ${visit.veterinarian}'s record. Only they can work on it.`, button: false };
-    return {
-        Upcoming: { note: "Not assigned yet. Selecting it makes it yours.", button: true },
-        Selected: { note: "Selected by you. It's waiting in My Selected Records.", button: true },
-        Ongoing: { note: "Diagnosis in progress. Your saved findings show here.", button: true },
-    }[visit.recordStatus] ?? null;
+    if (isTakenByOtherVet(visit, currentVetId)) return { note: `Dr. ${visit.veterinarian}'s record. Only they can work on it.`, button: false, locked: true };
+    if (!ACTION_NOTES[visit.recordStatus]) return null;
+    return actions.includes(visit.recordStatus)
+        ? { note: ACTION_NOTES[visit.recordStatus], button: true }
+        : { note: ACTION_ELSEWHERE[visit.recordStatus], button: false };
 }
 
 /** Message shown when a record has no findings yet. */
@@ -121,7 +138,7 @@ function initiallyOpen(visits, focusId, forPetOwner) {
     const open = new Set();
     const first = visits.find((v) => v.id === focusId) ?? currentRecord(visits) ?? visits[0];
     if (first) open.add(first.id);
-    // Never folded away behind the pet's other records: the vet needs its Select button.
+    // Never folded away behind the pet's other records: a waiting emergency must stand out.
     if (!forPetOwner) visits.filter(isWaitingEmergency).forEach((v) => open.add(v.id));
     if (forPetOwner) {
         const lastDone = visits.find((v) => v.recordStatus === "Completed");
@@ -131,7 +148,7 @@ function initiallyOpen(visits, focusId, forPetOwner) {
 }
 
 /** One visit on the timeline: a one-line summary when folded, every finding when open. */
-function RecordCard({ visit, open, onToggle, highlighted, isLast, forPetOwner, showStatus, onSelect, selectingId, currentVetId }) {
+function RecordCard({ visit, open, onToggle, highlighted, isLast, forPetOwner, showStatus, onSelect, selectingId, currentVetId, actions, onRequestAmendment }) {
     const staff = !forPetOwner;
     const detailsId = `record-${visit.id}-details`;
     const services = (visit.services ?? []).map((s) => s.name);
@@ -140,8 +157,11 @@ function RecordCard({ visit, open, onToggle, highlighted, isLast, forPetOwner, s
     const vetNotes = staff ? visit.vetNotes : null;
     const hasFindings = Boolean(visit.diagnosis || visit.treatment || visit.suggestions || visit.labResults || vetNotes) || services.length > 0 || supplies.length > 0 || files.length > 0;
     const summary = [visit.diagnosis || visit.notes, visit.veterinarian && `Dr. ${visit.veterinarian}`].filter(Boolean).join(" · ");
-    const action = showStatus && onSelect ? vetAction(visit, currentVetId) : null;
+    const action = showStatus && onSelect ? vetAction(visit, currentVetId, actions) : null;
     const completed = isLocked(visit.recordStatus);
+    const amendmentPending = staff && (visit.amendments ?? []).some((a) => a.status === "Pending");
+    // Only the vet who completed a record can ask to correct it (the server checks too).
+    const canRequestAmendment = staff && completed && Boolean(onRequestAmendment) && currentVetId != null && visit.veterinarianId === currentVetId;
     const concernLabel = visit.isEmergency ? "Symptoms" : forPetOwner ? "Your concern" : "Owner's concern";
     const vetLine = visit.veterinarian
         ? `${forPetOwner ? (completed ? "Seen by" : "Your vet:") : "Handled by"} Dr. ${visit.veterinarian}`
@@ -166,6 +186,8 @@ function RecordCard({ visit, open, onToggle, highlighted, isLast, forPetOwner, s
               <h4 className="text-base font-bold text-[#1a0a3c]">{visit.type}</h4>
               {showStatus && <RecordStatusBadge status={visit.recordStatus} label={forPetOwner ? OWNER_STATUS_LABELS[visit.recordStatus] : undefined}/>}
               {visit.isEmergency && <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-bold text-red-700">Emergency</span>}
+              {visit.amendedAt && <span className="rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800" title={`Last corrected ${formatDate(visit.amendedAt, { month: "short", day: "numeric", year: "numeric" })}`}>{forPetOwner ? "Corrected" : "Amended"}</span>}
+              {amendmentPending && <span className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">Amendment pending</span>}
             </div>
             <p className="text-[13px] text-[#5b5570]">{formatTime(visit.startsAt)}{staff && visit.recordNumber ? ` · ${visit.recordNumber}` : ""}</p>
             {!open && summary && <p className="truncate text-[13px] text-[#3f3a52]">{summary}</p>}
@@ -222,10 +244,12 @@ function RecordCard({ visit, open, onToggle, highlighted, isLast, forPetOwner, s
                 <RecordFiles files={files}/>
               </div>)}
 
+            {staff && <AmendmentHistory amendments={visit.amendments ?? []} currentUserId={currentVetId}/>}
+
             {visit.recordNumber && (<p className="flex flex-wrap items-center gap-1.5 text-xs text-[#5b5570]">
                 {staff && completed && <LockIcon className="h-3 w-3"/>}
                 {forPetOwner
-                    ? `Record ${visit.recordNumber}`
+                    ? [`Record ${visit.recordNumber}`, visit.amendedAt && `Corrected by the clinic on ${formatDate(visit.amendedAt, { month: "short", day: "numeric", year: "numeric" })}`].filter(Boolean).join(" · ")
                     : [
                         visit.recordNumber,
                         visit.completedAt && `Completed ${formatDate(visit.completedAt, { month: "short", day: "numeric", year: "numeric" })}, ${formatTime(visit.completedAt)}`,
@@ -236,13 +260,24 @@ function RecordCard({ visit, open, onToggle, highlighted, isLast, forPetOwner, s
 
             {action && (<div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#f0eef5] pt-3.5">
                 <p className="flex items-center gap-1.5 text-[13px] text-[#3f3a52]">
-                  {!action.button && <LockIcon className="h-3.5 w-3.5"/>}
+                  {action.locked && <LockIcon className="h-3.5 w-3.5"/>}
                   {action.note}
                 </p>
                 {action.button && (<button type="button" onClick={() => onSelect(visit)} disabled={selectingId === visit.id} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-paw-blue px-5 text-sm font-bold text-white transition hover:bg-paw-blue-dark disabled:opacity-60">
                     {selectingId === visit.id ? "Opening…" : selectLabel(visit.recordStatus)}
                     <Svg><path d="M5 12h14M13 6l6 6-6 6"/></Svg>
                   </button>)}
+              </div>)}
+
+            {canRequestAmendment && (<div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#f0eef5] pt-3.5">
+                <p className="flex items-center gap-1.5 text-[13px] text-[#3f3a52]">
+                  <LockIcon className="h-3.5 w-3.5"/>
+                  Locked. Found a mistake? Request a correction for the clinic owner to approve.
+                </p>
+                <button type="button" onClick={() => onRequestAmendment(visit)} className="inline-flex min-h-11 items-center gap-2 rounded-lg border-2 border-paw-blue px-4 text-sm font-bold text-paw-blue transition hover:bg-paw-blue-soft">
+                  <Svg><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></Svg>
+                  Request Amendment
+                </button>
               </div>)}
           </div>)}
       </article>
@@ -256,12 +291,16 @@ function RecordCard({ visit, open, onToggle, highlighted, isLast, forPetOwner, s
  *  - `onSelect` (vets only): each open, unfinished record gets one action button
  *    (Select → Start Diagnosis → Continue Diagnosis); another vet's record is view-only
  *    (`currentVetId` tells whose it is) and Completed records are locked.
+ *  - `onRequestAmendment` (vets only): Completed records the viewer completed get a
+ *    "Request Amendment" button; staff also see each record's amendment history.
+ *  - `actions`: the statuses this screen offers a button for. Others get a note saying
+ *    where to go instead (Select is only in Appointments; Start / Continue elsewhere).
  *  - `forPetOwner`: plain wording, the owner's next visit instead of their own contact
  *    details, home care highlighted (the server never sends vet notes to pet owners).
  *  - `showStatus={false}` hides every status, progress step and action (the vet's
  *    view-only Appointments module).
  */
-export default function PatientRecordModal({ patient, appointment, onClose, onSelect, selectingId, currentVetId, forPetOwner = false, showStatus = true }) {
+export default function PatientRecordModal({ patient, appointment, onClose, onSelect, selectingId, currentVetId, actions = ALL_VET_ACTIONS, onRequestAmendment, forPetOwner = false, showStatus = true }) {
     const visits = patient.visits ?? [];
     const [open, setOpen] = useState(() => initiallyOpen(visits, appointment?.id, forPetOwner));
     const highlightedId = appointment?.id ?? currentRecord(visits)?.id;
@@ -332,7 +371,7 @@ export default function PatientRecordModal({ patient, appointment, onClose, onSe
           {visits.length === 0
             ? <p className="rounded-xl bg-white px-4 py-8 text-center text-sm text-[#5b5570]">No medical records yet.</p>
             : (<ol className="flex flex-col gap-3.5">
-                {visits.map((visit, index) => (<RecordCard key={visit.id} visit={visit} open={open.has(visit.id)} onToggle={() => toggle(visit.id)} highlighted={visit.id === highlightedId} isLast={index === visits.length - 1} forPetOwner={forPetOwner} showStatus={showStatus} onSelect={onSelect} selectingId={selectingId} currentVetId={currentVetId}/>))}
+                {visits.map((visit, index) => (<RecordCard key={visit.id} visit={visit} open={open.has(visit.id)} onToggle={() => toggle(visit.id)} highlighted={visit.id === highlightedId} isLast={index === visits.length - 1} forPetOwner={forPetOwner} showStatus={showStatus} onSelect={onSelect} selectingId={selectingId} currentVetId={currentVetId} actions={actions} onRequestAmendment={onRequestAmendment}/>))}
               </ol>)}
         </div>
 

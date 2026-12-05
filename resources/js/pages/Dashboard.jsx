@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { clearBookingDraft, readBookingDraft } from './Customer/hooks/bookingDraft';
 import { PersonIcon } from './shared/dashboard/Icons';
-import { router, usePage } from '@inertiajs/react';
+import { Deferred, router, usePage } from '@inertiajs/react';
 import FlashToast from '@/Components/FlashToast';
 import { customerNotifications, ownerNotifications } from './shared/dashboard/notifications';
 import CompleteProfileModal from '@/Components/CompleteProfileModal';
@@ -10,8 +10,10 @@ import VeterinarianDashboard from './Veterinarian/Dashboard';
 import { AppointmentWizard } from './Customer/modules/MakeAppointment';
 import AdminDashboard from './Admin/Dashboard';
 import SalesReports from './Owner/modules/SalesReports';
+import StaffActivity from './Owner/modules/StaffActivity';
 import ClerkDashboard from './Clerk/Dashboard';
 import PetMedicalRecords from './Owner/modules/PetMedicalRecords';
+import RecordAmendments from './Owner/modules/RecordAmendments';
 import CustomerDashboardLayout from '../Layouts/CustomerDashboardLayout';
 import StaffDashboardLayout from '../Layouts/StaffDashboardLayout';
 import CustomerHomeSection from './Customer/components/CustomerHomeSection';
@@ -83,9 +85,17 @@ function CustomerDashboard({ username, onLogout, owner, profile, pets, customerA
             </>)}
     </CustomerDashboardLayout>);
 }
-function OwnerDashboard({ username, onLogout, profile, petRecords = [], salesReport = null, flash }) {
+/** Shown while a deferred section (loaded after the page appears) is still on its way. */
+function SectionLoading({ label }) {
+    return (<div role="status" className="flex items-center gap-3 rounded-xl bg-white px-6 py-10 text-sm text-gray-500 shadow-sm">
+      <span className="h-4 w-4 animate-spin rounded-full border-2 border-paw-blue border-t-transparent" aria-hidden="true"/>
+      {label}
+    </div>);
+}
+function OwnerDashboard({ username, onLogout, profile, petRecords = [], recordAmendments = [], salesReport = null, staffActivity = {}, flash }) {
     const [section, setSection] = useState("home");
     const [sidebarOpen, setSidebarOpen] = useState(true);
+    const pendingAmendments = recordAmendments.filter((a) => a.status === "Pending").length;
     const navItems = [
         {
             id: "home",
@@ -103,6 +113,16 @@ function OwnerDashboard({ username, onLogout, profile, petRecords = [], salesRep
         </svg>),
         },
         {
+            id: "amendments",
+            label: "Record Amendments",
+            badge: pendingAmendments,
+            icon: (<svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4" strokeLinecap="round"/>
+          <path d="M14 3v5h5M19 8v2" strokeLinecap="round"/>
+          <path d="M18.4 13.6a1.9 1.9 0 0 1 2.7 2.7L16 21.4l-3.5.9.9-3.5z" strokeLinejoin="round"/>
+        </svg>),
+        },
+        {
             id: "sales",
             label: "Sales Reports",
             icon: (<svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -112,16 +132,32 @@ function OwnerDashboard({ username, onLogout, profile, petRecords = [], salesRep
         </svg>),
         },
         {
+            id: "activity",
+            label: "Staff Activity",
+            icon: (<svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2" strokeLinecap="round"/>
+          <rect x="9" y="3" width="6" height="4" rx="1"/>
+          <path d="m9 14 2 2 4-4" strokeLinecap="round" strokeLinejoin="round"/>
+        </svg>),
+        },
+        {
             id: "settings",
             label: "User Settings",
             icon: <PersonIcon className="w-5 h-5" color="currentColor"/>,
         },
     ];
-    return (<StaffDashboardLayout username={username} onLogout={onLogout} roleLabel="Owner" dashboardClassName="paw-owner-dashboard" logoSrc={bigpawLogo} logoAlt="BigPaw" avatarSrc={profile?.photoUrl} navItems={navItems} section={section} onSectionChange={setSection} sidebarOpen={sidebarOpen} onToggleSidebar={() => setSidebarOpen((open) => !open)} notifications={ownerNotifications(petRecords)} notificationKey={`paw-notifications-read:${profile?.id ?? username}`}>
+    return (<StaffDashboardLayout username={username} onLogout={onLogout} roleLabel="Owner" dashboardClassName="paw-owner-dashboard" logoSrc={bigpawLogo} logoAlt="BigPaw" avatarSrc={profile?.photoUrl} navItems={navItems} section={section} onSectionChange={setSection} sidebarOpen={sidebarOpen} onToggleSidebar={() => setSidebarOpen((open) => !open)} notifications={ownerNotifications(petRecords, recordAmendments)} notificationKey={`paw-notifications-read:${profile?.id ?? username}`}>
           <FlashToast message={flash?.success}/>
     {section === "home" && <OwnerHomeSection username={username}/>}
           {section === "records" && <PetMedicalRecords records={petRecords}/>}
-          {section === "sales" && <SalesReports report={salesReport}/>}
+          {section === "amendments" && <RecordAmendments amendments={recordAmendments}/>}
+          {/* Deferred on the server: they load in the background right after the page appears. */}
+          {section === "sales" && (<Deferred data="salesReport" fallback={<SectionLoading label="Loading sales report…"/>}>
+              <SalesReports report={salesReport}/>
+            </Deferred>)}
+          {section === "activity" && (<Deferred data="staffActivity" fallback={<SectionLoading label="Loading staff activity…"/>}>
+              <StaffActivity activity={staffActivity}/>
+            </Deferred>)}
           {section === "settings" && <UserSettings profile={profile}/>}
     </StaffDashboardLayout>);
 }
@@ -136,7 +172,7 @@ export default function Dashboard({ profileCompletion = null, ...props }) {
       <CompleteProfileModal email={profileCompletion.email} firstName={profileCompletion.first_name} middleName={profileCompletion.middle_name} lastName={profileCompletion.last_name} photoUrl={props.profile?.photoUrl}/>
     </>);
 }
-function RoleDashboard({ role = 'customer', username: authenticatedUsername, owner, profile, pets = [], upcomingAppointments = [], confirmedAppointments = [], todaysAppointments = [], clinicToday, patientRecords = [], recordOptions = {}, vetHome = {}, petRecords = [], customerAppointments = [], medicalRecords = [], incomingAppointment = null, upcomingAppointmentCount = 0, adminStats = {}, usersByRole = [], recentUsers = [], lowStockSupplies = [], services = [], supplies = [], supplyOptions = {}, managedUsers = [], roles = [], staffActivity = {}, clerkHome = {}, billings = [], salesReport = null, flash }) {
+function RoleDashboard({ role = 'customer', username: authenticatedUsername, owner, profile, pets = [], upcomingAppointments = [], confirmedAppointments = [], vetAppointments = [], clinicToday, patientRecords = [], recordOptions = {}, vetHome = {}, petRecords = [], recordAmendments = [], customerAppointments = [], medicalRecords = [], incomingAppointment = null, upcomingAppointmentCount = 0, adminStats = {}, usersByRole = [], recentUsers = [], lowStockSupplies = [], services = [], supplies = [], supplyOptions = {}, managedUsers = [], roles = [], staffActivity = {}, clerkHome = {}, billings = [], salesReport = null, flash }) {
     const { errors = {} } = usePage().props;
     const profiles = {
         customer: 'Karina',
@@ -148,13 +184,13 @@ function RoleDashboard({ role = 'customer', username: authenticatedUsername, own
     const username = authenticatedUsername || profiles[role] || profiles.customer;
     const logout = () => router.post('/logout');
     if (role === 'admin')
-        return <AdminDashboard username={username} onLogout={logout} profile={profile} stats={adminStats} usersByRole={usersByRole} recentUsers={recentUsers} lowStockSupplies={lowStockSupplies} services={services} supplies={supplies} supplyOptions={supplyOptions} managedUsers={managedUsers} roles={roles} staffActivity={staffActivity} flash={flash}/>;
+        return <AdminDashboard username={username} onLogout={logout} profile={profile} stats={adminStats} usersByRole={usersByRole} recentUsers={recentUsers} lowStockSupplies={lowStockSupplies} services={services} supplies={supplies} supplyOptions={supplyOptions} managedUsers={managedUsers} roles={roles} flash={flash}/>;
     if (role === 'clerk')
         return <ClerkDashboard username={username} onLogout={logout} profile={profile} upcomingAppointments={upcomingAppointments} clerkHome={clerkHome} patientRecords={patientRecords} billings={billings} flash={flash} errors={errors}/>;
     if (role === 'veterinarian')
-        return <VeterinarianDashboard username={username} onLogout={logout} profile={profile} confirmedAppointments={confirmedAppointments} todaysAppointments={todaysAppointments} clinicToday={clinicToday} patientRecords={patientRecords} recordOptions={recordOptions} vetHome={vetHome} flash={flash}/>;
+        return <VeterinarianDashboard username={username} onLogout={logout} profile={profile} confirmedAppointments={confirmedAppointments} vetAppointments={vetAppointments} clinicToday={clinicToday} patientRecords={patientRecords} recordOptions={recordOptions} vetHome={vetHome} flash={flash}/>;
     if (role === 'owner')
-        return <OwnerDashboard username={username} onLogout={logout} profile={profile} petRecords={petRecords} salesReport={salesReport} flash={flash}/>;
+        return <OwnerDashboard username={username} onLogout={logout} profile={profile} petRecords={petRecords} recordAmendments={recordAmendments} salesReport={salesReport} staffActivity={staffActivity} flash={flash}/>;
     return <DashboardHome username={username} onLogout={logout} owner={owner} profile={profile} pets={pets} customerAppointments={customerAppointments} medicalRecords={medicalRecords} incomingAppointment={incomingAppointment} upcomingAppointmentCount={upcomingAppointmentCount} flash={flash}/>;
 }
 function DashboardHome({ username, onLogout, owner, profile, pets, customerAppointments, medicalRecords, incomingAppointment, upcomingAppointmentCount, flash }) {
