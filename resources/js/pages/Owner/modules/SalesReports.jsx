@@ -47,10 +47,10 @@ function OverviewSkeleton() {
           </div>
         </div>
       </div>
-      <div className={`${CARD} flex flex-col gap-4`}>
-        <Skeleton className="h-4 w-40"/>
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-          {[0, 1].map((i) => (<div key={i} className="flex items-start gap-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+        <div className={`${CARD} flex flex-col gap-4 lg:col-span-2`}>
+          <Skeleton className="h-4 w-40"/>
+          {[0, 1, 2].map((i) => (<div key={i} className="flex items-start gap-3">
               <Skeleton className="size-9 flex-none rounded-[10px]"/>
               <div className="flex flex-1 flex-col gap-1.5">
                 <Skeleton className="h-3.5 w-4/5"/>
@@ -58,17 +58,16 @@ function OverviewSkeleton() {
               </div>
             </div>))}
         </div>
-      </div>
-      <div className={`${CARD} flex flex-col gap-4`}>
-        <Skeleton className="h-4 w-32"/>
-        {[0, 1, 2, 3].map((i) => (<div key={i} className="flex items-center gap-3">
-            <Skeleton className="size-9 flex-none rounded-full"/>
-            <div className="flex flex-1 flex-col gap-1.5">
-              <Skeleton className="h-3.5 w-1/3"/>
-              <Skeleton className="h-3 w-1/4"/>
-            </div>
-            <Skeleton className="h-4 w-16"/>
-          </div>))}
+        <div className={`${CARD} flex flex-col gap-4`}>
+          <Skeleton className="h-4 w-32"/>
+          {[0, 1, 2, 3].map((i) => (<div key={i} className="flex items-start justify-between gap-3">
+              <div className="flex flex-1 flex-col gap-1.5">
+                <Skeleton className="h-3.5 w-1/2"/>
+                <Skeleton className="h-3 w-3/4"/>
+              </div>
+              <Skeleton className="h-4 w-14"/>
+            </div>))}
+        </div>
       </div>
     </>);
 }
@@ -134,8 +133,11 @@ export default function SalesReports({ report }) {
               <div className="min-w-0 lg:col-span-2"><RevenueChart report={report}/></div>
               <MoneyMix report={report}/>
             </div>
-            <SmartSuggestions suggestions={report.suggestions} hasData={report.totals.bills > 0 || report.insights.visits > 0}/>
-            <LatestPayments payments={report.latestPayments}/>
+            {/* Same 2 + 1 split as the charts above, so Latest payments lines up under the money mix. */}
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+              <div className="grid min-w-0 lg:col-span-2"><SmartSuggestions suggestions={report.suggestions} hasData={report.totals.bills > 0 || report.insights.visits > 0}/></div>
+              <LatestPayments payments={report.latestPayments}/>
+            </div>
           </>)}
 
         {tab === "services" && (loadingPeriod ? <ServicesSkeleton/> : <ServicesTab report={report}/>)}

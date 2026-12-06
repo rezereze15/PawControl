@@ -1,5 +1,6 @@
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { CARD, compactPeso, peso } from "./salesFormat";
+import ChartReading from "./ChartReading";
 
 const SERIES = "#6250d6";
 const AXIS_TICK = { fontSize: 11, fill: "#6b6480" };
@@ -25,6 +26,14 @@ function Legend() {
       <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-5" style={{ background: SERIES }}/>Paid</span>
       <span className="inline-flex items-center gap-1.5"><span className="w-5 border-t-2 border-dashed" style={{ borderColor: SERIES }}/>Expected</span>
     </div>);
+}
+
+/** "How to read it": one point per day (per month for This year), and the dashed line when it shows. */
+function howToRead(byMonth, hasExpected) {
+    const unit = byMonth ? "month" : "day";
+    return `Each point is one ${unit}'s payments.` + (hasExpected
+        ? ` The solid line is money already received; the dashed line is what past ${byMonth ? "months" : "weeks"} suggest for the ${unit}s still to come.`
+        : " The line stops at today.");
 }
 
 /**
@@ -59,6 +68,8 @@ export default function RevenueChart({ report }) {
             </ComposedChart>
           </ResponsiveContainer>
         </div>)}
+
+      <ChartReading readings={report.readings?.revenue} how={howToRead(byMonth, hasExpected)} className="mt-4"/>
 
       {totals.revenue > 0 && (<details className="mt-3 text-sm">
           <summary className="cursor-pointer text-xs font-semibold text-paw-blue">Show the numbers as a table</summary>

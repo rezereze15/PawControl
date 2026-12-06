@@ -69,8 +69,10 @@ final class SalesReport
             'insights' => SalesInsights::build($start, $now, $paid),
         ];
 
-        // Last: the rules read the numbers above, so they need no queries of their own.
+        // Last: these rules read the numbers above, so they need no queries of their own.
+        // Smart suggestions, and "What this tells you" under the two Overview charts.
         $report['suggestions'] = SalesSuggestions::build($report);
+        $report['readings'] = SalesReadings::build($report);
 
         return $report;
     }

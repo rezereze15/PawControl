@@ -1,4 +1,5 @@
 import { CARD, peso, share } from "./salesFormat";
+import ChartReading from "./ChartReading";
 
 const PARTS = [
     { key: "services", label: "Services", color: "#6250d6" },
@@ -37,6 +38,8 @@ export default function MoneyMix({ report }) {
             <div className="flex justify-between"><dt className="text-gray-500">Discounts given</dt><dd className="tabular-nums">−{peso(mix.discounts)}</dd></div>
             <div className="flex justify-between font-bold text-[#1a0a3c]"><dt>Collected</dt><dd className="tabular-nums">{peso(totals.revenue)}</dd></div>
           </dl>
+
+          <ChartReading readings={report.readings?.mix} how="Each line on a paid bill is grouped by its name: on the Services list, on the Medical Supplies list, or added by hand (Others)."/>
         </>)}
     </section>);
 }

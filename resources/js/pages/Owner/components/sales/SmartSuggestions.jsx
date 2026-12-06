@@ -36,10 +36,11 @@ export default function SmartSuggestions({ suggestions, hasData }) {
           {hasData && <svg {...ICON_PROPS} className="shrink-0 text-[#0a6b2c]"><path d="M5 12l5 5 9-10"/></svg>}
           {hasData ? "Nothing needs your attention right now." : "Suggestions appear once the clinic has paid bills and visits."}
         </p>) : (<>
-          <ul id={listId} className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+          {/* One column with thin lines between, so it fits beside Latest payments. */}
+          <ul id={listId} className="flex flex-col divide-y divide-[#f0edf6]">
             {shown.map((suggestion) => {
                 const kind = KINDS[suggestion.kind] ?? KINDS.up;
-                return (<li key={suggestion.id} className="flex items-start gap-3 rounded-xl border border-[#f0edf6] p-3">
+                return (<li key={suggestion.id} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
                     <span className={`flex size-9 shrink-0 items-center justify-center rounded-[10px] ${kind.className}`}>{kind.icon}</span>
                     <div className="flex min-w-0 flex-col gap-0.5">
                       <p className="text-sm font-bold text-[#1a0a3c]">{suggestion.title}</p>
