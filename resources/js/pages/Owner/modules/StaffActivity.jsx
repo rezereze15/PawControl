@@ -293,7 +293,7 @@ function StaffActivity({ activity = {} }) {
           </div>
           <div className="min-w-[200px] flex-1">
             <label className="mb-1 block text-xs font-semibold text-gray-500">Search</label>
-            <SearchField value={search} onChange={update(setSearch)} placeholder="Search pet, owner, receipt or reference..." className="w-full rounded-lg border border-gray-300 py-2 pl-4 pr-9 text-sm focus:border-[#3b0f8c] focus:outline-none focus:ring-1 focus:ring-[#3b0f8c]"/>
+            <SearchField value={search} onChange={update(setSearch)} placeholder="Search by pet, owner, receipt or reference..." className="w-full"/>
           </div>
           {filtersActive && (<button type="button" onClick={clearFilters} className="rounded-lg px-3 py-2 text-sm font-semibold text-[#3b0f8c] hover:bg-gray-50">
               Clear filters

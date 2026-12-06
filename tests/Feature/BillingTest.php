@@ -286,6 +286,28 @@ class BillingTest extends TestCase
         });
     }
 
+    public function test_customer_appointment_shows_the_receipt_was_emailed_only_once_paid(): void
+    {
+        Mail::fake();
+        $billing = $this->bill();
+        $owner = $billing->medicalRecord->appointment->user;
+
+        // Billed but not paid yet: no receipt has been emailed.
+        $this->actingAs($owner)
+            ->get(route('dashboard.role', ['role' => 'customer']))
+            ->assertInertia(fn ($page) => $page
+                ->where('customerAppointments.0.receiptEmailed', false)
+                ->where('customerAppointments.0.receiptNumber', null));
+
+        $this->actingAs($this->user('clerk'))->post(route('billings.pay', $billing), $this->receipt($billing))->assertSessionHasNoErrors();
+
+        $this->actingAs($owner)
+            ->get(route('dashboard.role', ['role' => 'customer']))
+            ->assertInertia(fn ($page) => $page
+                ->where('customerAppointments.0.receiptEmailed', true)
+                ->where('customerAppointments.0.receiptNumber', $billing->receiptNumber()));
+    }
+
     public function test_the_receipt_pdf_renders(): void
     {
         $billing = $this->bill();

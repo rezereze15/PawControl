@@ -1,6 +1,7 @@
 import { useForm } from "@inertiajs/react";
 import { useState } from "react";
 import GoogleButton from "@/Components/GoogleButton";
+import LegalModal from "@/Components/LegalModal";
 import { Field, SubmitButton } from "@/Components/AuthUi";
 import { inputClass, ui } from "@/Components/authStyles";
 
@@ -10,6 +11,8 @@ export { Field };
 /** `onSwitchToLogin` (optional): in the landing page modal, swap to the login card instead of navigating. */
 export default function RegisterForm({ onSwitchToLogin }) {
     const [showPassword, setShowPassword] = useState(false);
+    // Which legal document is open in the popup: "terms", "privacy" or null.
+    const [legalDoc, setLegalDoc] = useState(null);
     const form = useForm({
         first_name: "",
         middle_name: "",
@@ -20,6 +23,7 @@ export default function RegisterForm({ onSwitchToLogin }) {
         phone: "",
         password: "",
         password_confirmation: "",
+        terms: false, // unchecked by default; the server also requires it (step 3)
     });
     function submit(event) {
         event.preventDefault();
@@ -81,7 +85,23 @@ export default function RegisterForm({ onSwitchToLogin }) {
         </Field>
       </div>
 
-      <SubmitButton processing={form.processing} busyLabel="Sending code…">Create account</SubmitButton>
+      <div className={ui.field}>
+        <div className={ui.checkRow}>
+          <input id="terms" type="checkbox" className={ui.checkbox} checked={form.data.terms} onChange={(event) => {
+            form.setData("terms", event.target.checked);
+            if (form.errors.terms) form.clearErrors("terms");
+          }} aria-invalid={Boolean(form.errors.terms)} aria-describedby={form.errors.terms ? "terms-error" : undefined}/>
+          <label htmlFor="terms" className="text-[15px] leading-normal text-[#5d6475]">
+            I have read and agree to the{" "}
+            <button type="button" className={ui.linkButton} onClick={(event) => { event.preventDefault(); setLegalDoc("terms"); }}>Terms and Conditions</button>
+            {" "}and{" "}
+            <button type="button" className={ui.linkButton} onClick={(event) => { event.preventDefault(); setLegalDoc("privacy"); }}>Privacy Policy</button>
+          </label>
+        </div>
+        {form.errors.terms && <p id="terms-error" className={ui.fieldError} role="alert">{form.errors.terms}</p>}
+      </div>
+
+      <SubmitButton processing={form.processing} disabled={!form.data.terms} busyLabel="Sending code…">Create account</SubmitButton>
 
       <GoogleButton label="Sign up with Google"/>
 
@@ -91,5 +111,7 @@ export default function RegisterForm({ onSwitchToLogin }) {
             onSwitchToLogin();
         } : undefined}>Log in</a>
       </p>
+
+      {legalDoc && <LegalModal doc={legalDoc} onClose={() => setLegalDoc(null)}/>}
     </form>);
 }

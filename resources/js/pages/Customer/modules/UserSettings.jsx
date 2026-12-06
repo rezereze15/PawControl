@@ -96,7 +96,7 @@ export default function UserSettings({ profile = {} }) {
 
       <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
         <section className="rounded-2xl bg-white p-6 shadow-sm" aria-labelledby="profile-heading">
-          <h2 id="profile-heading" className="mb-5 flex items-center gap-2 text-lg font-extrabold text-[#4a6cf7]">
+          <h2 id="profile-heading" className="mb-5 flex items-center gap-2 text-lg font-extrabold text-paw-blue">
             <PersonIcon className="h-5 w-5" color="currentColor"/> Profile Information
           </h2>
           <div className="flex flex-col gap-6 md:flex-row">
@@ -123,7 +123,11 @@ export default function UserSettings({ profile = {} }) {
               <ReadOnlyField label="Username" value={profile.username}/>
               <ReadOnlyField label="Email Address" value={profile.email}/>
               <ReadOnlyField label="Contact Number" value={profile.phone}/>
-              <ReadOnlyField label="Role" value={ROLE_LABELS[profile.role] ?? profile.role}/>
+              {/* Role is plain text, not a box: it can never be edited here. */}
+              <div className="flex min-w-0 flex-col gap-1">
+                <span className="text-xs font-bold text-[#1a0a3c]">Role</span>
+                <p className="text-sm font-semibold text-gray-700">{ROLE_LABELS[profile.role] ?? profile.role}</p>
+              </div>
               <label className="flex min-w-0 flex-col gap-1 sm:col-span-2">
                 <span className="text-xs font-bold text-[#1a0a3c]">Address</span>
                 <input className={input} value={address.data.address} onChange={(event) => address.setData("address", event.target.value)} maxLength={255} autoComplete="street-address" placeholder="House no., street, barangay, city" required/>
@@ -138,7 +142,7 @@ export default function UserSettings({ profile = {} }) {
         </section>
 
         <section className="rounded-2xl bg-white p-6 shadow-sm" aria-labelledby="password-heading">
-          <h2 id="password-heading" className="mb-5 flex items-center gap-2 text-lg font-extrabold text-[#4a6cf7]">
+          <h2 id="password-heading" className="mb-5 flex items-center gap-2 text-lg font-extrabold text-paw-blue">
             <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 9V7a5 5 0 0 0-10 0v2H5v13h14V9zm-8 0V7a3 3 0 0 1 6 0v2z"/></svg>
             Change Password
           </h2>

@@ -24,6 +24,8 @@ use Illuminate\Support\Carbon;
  * @property string $role roleName of the linked ROLES row (computed from roleID)
  * @property string $status
  * @property Carbon|null $last_login_at
+ * @property Carbon|null $terms_accepted_at
+ * @property string|null $terms_version
  * @property string|null $remember_token
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -63,6 +65,7 @@ class User extends Authenticatable
             'needs_profile_completion' => 'boolean',
             'roleID' => 'integer',
             'last_login_at' => 'datetime',
+            'terms_accepted_at' => 'datetime',
         ];
     }
 

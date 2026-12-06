@@ -25,6 +25,13 @@ class ProfileCompletionController extends Controller
             ...RegistrationRules::name(),
             ...RegistrationRules::username($user->id),
             ...RegistrationRules::contact(),
+            ...RegistrationRules::terms(),
+        ], RegistrationRules::messages());
+
+        // Proof of agreement (not fillable, so set directly; update() below saves it too).
+        $user->forceFill([
+            'terms_accepted_at' => now(),
+            'terms_version' => config('app.terms_version'),
         ]);
 
         $user->update([

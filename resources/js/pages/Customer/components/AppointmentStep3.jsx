@@ -3,6 +3,7 @@ import { usePage } from "@inertiajs/react";
 import { useAppointmentSchedule } from "../hooks/useAppointmentSchedule";
 import { ALL_TIMES } from "./appointmentConstants";
 import AppointmentWizardNav from "./AppointmentWizardNav";
+import HintIcon from "./HintIcon";
 import Skeleton from "@/Components/Skeleton";
 
 // Formats "1500.00" as "₱1,500.00".
@@ -122,6 +123,7 @@ function AppointmentStep3({ data, setData, errors, onNext, onBack }) {
           <div className="relative min-w-0 rounded-xl border border-gray-200 p-3 sm:p-4">
             <PanelTitle n={2} aside={availabilityLoading && <span className="text-xs text-gray-400" role="status">Checking availability…</span>}>
               Pick a date <span className="text-red-500">*</span>
+              <HintIcon id="date-hint" text="Same-day bookings aren't available. Please book at least 1 day ahead: the earliest date you can pick is tomorrow."/>
             </PanelTitle>
             <div className="mb-2 flex items-center justify-between">
               <button type="button" onClick={previousMonth} aria-label="Previous month" disabled={year === today.getFullYear() && monthIndex <= today.getMonth()} className="grid size-9 cursor-pointer place-items-center rounded-full text-paw-blue transition-colors hover:bg-paw-blue-soft disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent">

@@ -70,6 +70,9 @@ export const ui = {
     required: 'ml-0.5 text-[#c53030]',
     optional: 'ml-1.5 text-xs font-medium text-[#8a8f9c]',
     fieldError: 'm-0 text-[13px] leading-[1.4] text-[#c53030]',
+    // "I agree to the Terms…" checkbox row (register form + complete-profile modal).
+    checkRow: 'flex items-start gap-3',
+    checkbox: 'mt-0.5 size-[18px] flex-none cursor-pointer accent-[#45199a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffbb50]',
     grid2: 'grid grid-cols-2 gap-3.5 max-[560px]:grid-cols-1',
     grid3: 'grid grid-cols-3 gap-3.5 max-[1040px]:grid-cols-2 max-[1040px]:[&>:last-child]:col-span-full max-[560px]:grid-cols-1',
     passwordWrap: 'relative',

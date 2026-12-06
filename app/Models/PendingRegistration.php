@@ -25,8 +25,10 @@ use Illuminate\Support\Carbon;
  * @property Carbon $code_expires_at
  * @property int $attempts
  * @property Carbon $last_sent_at
+ * @property Carbon|null $terms_accepted_at
+ * @property string|null $terms_version
  */
-#[Fillable(['name', 'username', 'email', 'phone', 'address', 'password', 'code_hash', 'code_expires_at', 'attempts', 'last_sent_at'])]
+#[Fillable(['name', 'username', 'email', 'phone', 'address', 'password', 'code_hash', 'code_expires_at', 'attempts', 'last_sent_at', 'terms_accepted_at', 'terms_version'])]
 #[Hidden(['password', 'code_hash'])]
 class PendingRegistration extends Model
 {
@@ -46,6 +48,7 @@ class PendingRegistration extends Model
             'code_expires_at' => 'datetime',
             'last_sent_at' => 'datetime',
             'attempts' => 'integer',
+            'terms_accepted_at' => 'datetime',
         ];
     }
 

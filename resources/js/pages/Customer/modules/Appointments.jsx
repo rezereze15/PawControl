@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import FilterIcon from "@/Components/FilterIcon";
 import AppointmentDetailsModal, { appointmentStatusClass, formatAppointmentDate, formatAppointmentTime } from "../components/AppointmentDetailsModal";
 import { leanPhoto } from "../../shared/dashboard/assets";
 import TablePagination, { paginate } from "@/Components/TablePagination";
@@ -85,7 +86,7 @@ function CustomerAppointments({ appointments = [], onBookAppointment }) {
                     <label className="min-w-0 text-xs font-semibold text-slate-500">
                         Search
                         <span className="relative mt-1.5 block">
-                            <input type="search" value={search} onChange={(event) => updateFilter(setSearch, event.target.value)} placeholder="Pet name, service, or reference" className="h-12 w-full rounded-xl border border-slate-300 bg-white pl-3 pr-9 text-sm font-normal text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-violet-500 focus:ring-3 focus:ring-violet-100" />
+                            <input type="search" value={search} onChange={(event) => updateFilter(setSearch, event.target.value)} placeholder="Search by pet name, service or reference..." className="h-12 w-full rounded-lg border border-gray-300 bg-white pl-4 pr-9 text-sm font-normal text-[#1a0a3c] outline-none placeholder:text-gray-400 focus:border-paw-blue" />
                             <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"><SearchIcon /></span>
                         </span>
                     </label>
@@ -113,7 +114,7 @@ function CustomerAppointments({ appointments = [], onBookAppointment }) {
 
                     <div className="relative flex items-end">
                         <button type="button" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)} className={`inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl border px-4 text-sm font-semibold transition xl:w-auto ${filtersOpen ? "border-paw-blue bg-paw-blue-soft text-paw-blue" : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"}`}>
-                            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 7h16M7 12h10m-7 5h4" strokeLinecap="round"/><circle cx="8" cy="7" r="1.5" fill="white"/><circle cx="15" cy="12" r="1.5" fill="white"/></svg> Filters {activeFilterCount > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-paw-blue px-1.5 text-[10px] text-white">{activeFilterCount}</span>}
+                            <FilterIcon/> Filters {activeFilterCount > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-paw-blue px-1.5 text-[10px] text-white">{activeFilterCount}</span>}
                         </button>
                         {filtersOpen && <div className="paw-pop absolute right-0 top-full z-20 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-3 shadow-xl">
                             <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-400">Sort by</p>

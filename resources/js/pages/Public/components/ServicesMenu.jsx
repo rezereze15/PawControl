@@ -1,13 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-
-export const SERVICES = [
-    '24/7 Emergency response',
-    'Advance Diagnosis',
-    'Critical Care',
-    'ICU',
-    'Blood Transfusion',
-    'Surgery & Intensive Monitoring',
-];
+import { SERVICES } from '@/pages/Public/services';
 
 // Small hover-intent delays: don't flash open when the mouse just passes over the
 // header, and don't snap shut while the mouse travels down into the panel.
@@ -113,10 +105,10 @@ export default function ServicesMenu() {
       <div id={panelId} onKeyDown={onPanelKeyDown} className="invisible pointer-events-none absolute top-[calc(100%+26px)] left-1/2 min-w-[300px] origin-top -translate-x-1/2 -translate-y-1 scale-[0.97] rounded-[18px] border border-[rgb(25_4_63/0.08)] bg-white p-2.5 opacity-0 shadow-[0_1px_2px_rgb(25_4_63/0.06),0_22px_48px_-14px_rgb(25_4_63/0.35)] [transition:opacity_120ms_cubic-bezier(0.23,1,0.32,1),translate_120ms_cubic-bezier(0.23,1,0.32,1),scale_120ms_cubic-bezier(0.23,1,0.32,1),visibility_0s_linear_120ms] group-data-[open=true]:pointer-events-auto group-data-[open=true]:visible group-data-[open=true]:translate-y-0 group-data-[open=true]:scale-100 group-data-[open=true]:opacity-100 group-data-[open=true]:[transition:opacity_180ms_cubic-bezier(0.23,1,0.32,1),translate_180ms_cubic-bezier(0.23,1,0.32,1),scale_180ms_cubic-bezier(0.23,1,0.32,1),visibility_0s] motion-reduce:translate-y-0 motion-reduce:scale-100 before:absolute before:inset-x-0 before:-top-7 before:bottom-full after:absolute after:-top-1.5 after:left-1/2 after:size-3 after:-translate-x-1/2 after:rotate-45 after:rounded-tl-[3px] after:border-t after:border-l after:border-[rgb(25_4_63/0.08)] after:bg-white max-[900px]:top-[calc(100%+24px)]">
         <p className="mx-3 mt-1 mb-1.5 text-[12px] font-bold tracking-[0.08em] text-[#8a8f9c] uppercase">Our services</p>
         <ul className="m-0 list-none p-0">
-          {SERVICES.map((service) => (<li key={service}>
-              <a href="#" className="flex items-center gap-3 rounded-xl px-3 py-[11px] [font-family:var(--font-plus-jakarta-sans),system-ui,sans-serif] text-[15px] leading-[1.3] font-semibold whitespace-nowrap text-[#19043f] no-underline transition-colors duration-150 hover:bg-[#f6f2ff] hover:text-[#45199a] focus-visible:bg-[#f6f2ff] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#ffbb50]" data-service-link tabIndex={open ? 0 : -1}>
+          {SERVICES.map((service) => (<li key={service.name}>
+              <a href="#services" onClick={() => setOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-[11px] [font-family:var(--font-plus-jakarta-sans),system-ui,sans-serif] text-[15px] leading-[1.3] font-semibold whitespace-nowrap text-[#19043f] no-underline transition-colors duration-150 hover:bg-[#f6f2ff] hover:text-[#45199a] focus-visible:bg-[#f6f2ff] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#ffbb50]" data-service-link tabIndex={open ? 0 : -1}>
                 <span className="size-2 flex-none rounded-full bg-[#ffbb50] shadow-[0_0_0_3px_rgb(255_187_80/0.25)]" aria-hidden="true"/>
-                {service}
+                {service.name}
               </a>
             </li>))}
         </ul>

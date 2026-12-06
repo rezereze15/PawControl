@@ -18,6 +18,19 @@ export function appointmentStatusClass(status = "Pending") {
     return "border-amber-200 bg-amber-50 text-amber-800";
 }
 
+/** A confirmed appointment whose date has passed (the visit should have happened). */
+function isPastConfirmed(appointment) {
+    const date = new Date(appointment.startsAt);
+    return ["accepted", "confirmed"].includes((appointment.status || "").toLowerCase()) && !Number.isNaN(date.getTime()) && date < new Date();
+}
+
+function MailIcon() {
+    return (<svg className="mt-0.5 h-5 w-5 flex-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <path d="M4 6h16v12H4z" strokeLinejoin="round"/>
+        <path d="m4 7 8 6 8-6" strokeLinecap="round" strokeLinejoin="round"/>
+    </svg>);
+}
+
 function AppointmentDetailsModal({ appointment, onClose }) {
     useEffect(() => {
         const onKeyDown = (event) => event.key === "Escape" && onClose();
@@ -68,6 +81,15 @@ function AppointmentDetailsModal({ appointment, onClose }) {
                             <dd className="mt-1 text-sm font-semibold capitalize text-slate-800">{appointment.status || "Pending"}</dd>
                         </div>
                     </dl>
+
+                    {/* Receipt notice: the clinic emails the receipt when the bill is marked paid. */}
+                    {appointment.receiptEmailed ? (<div className="mt-4 flex items-start gap-3 rounded-xl border border-emerald-100 bg-emerald-50 p-4 text-sm leading-6 text-emerald-800" role="status">
+                        <MailIcon/>
+                        <p>Your billing receipt{appointment.receiptNumber ? <> (<strong>{appointment.receiptNumber}</strong>)</> : ""} was sent to your email when your bill was paid. Can't find it? Check your spam folder or ask the clinic for a copy.</p>
+                    </div>) : isPastConfirmed(appointment) && (<div className="mt-4 flex items-start gap-3 rounded-xl border border-amber-100 bg-amber-50 p-4 text-sm leading-6 text-amber-800" role="status">
+                        <MailIcon/>
+                        <p>Your billing receipt will be emailed to you once your bill is paid at the clinic.</p>
+                    </div>)}
 
                     {appointment.proofUrl && <a href={appointment.proofUrl} target="_blank" rel="noopener noreferrer" className="mt-4 flex items-center justify-between rounded-xl border border-violet-100 bg-violet-50 p-4 text-sm font-semibold text-violet-800 transition hover:bg-violet-100">
                         <span>View uploaded proof of payment{appointment.proofIsPdf ? " (PDF)" : ""}</span>

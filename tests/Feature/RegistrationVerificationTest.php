@@ -26,6 +26,7 @@ class RegistrationVerificationTest extends TestCase
             'phone' => '09171234567',
             'password' => 'password123',
             'password_confirmation' => 'password123',
+            'terms' => true,
         ], $overrides);
     }
 
@@ -75,6 +76,8 @@ class RegistrationVerificationTest extends TestCase
         $this->assertSame('janedoe', $user->username);
         $this->assertTrue(Hash::check('password123', $user->password));
         $this->assertDatabaseCount('pending_registrations', 0);
+        $this->assertNotNull($user->terms_accepted_at);
+        $this->assertSame(config('app.terms_version'), $user->terms_version);
     }
 
     public function test_wrong_code_counts_attempts_and_invalidates_after_five(): void
@@ -137,5 +140,33 @@ class RegistrationVerificationTest extends TestCase
             ->assertSessionHasErrors('email');
 
         $this->assertDatabaseCount('pending_registrations', 0);
+    }
+
+    public function test_register_is_rejected_when_terms_are_not_accepted(): void
+    {
+        Mail::fake();
+
+        $this->from('/register')
+            ->post('/register', $this->registrationData(['terms' => false]))
+            ->assertRedirect('/register')
+            ->assertSessionHasErrors(['terms' => 'You must accept the Terms and Conditions and Privacy Policy to sign up.']);
+
+        $this->assertDatabaseCount('pending_registrations', 0);
+        Mail::assertNothingSent();
+    }
+
+    public function test_register_is_rejected_when_terms_field_is_missing(): void
+    {
+        Mail::fake();
+        $data = $this->registrationData();
+        unset($data['terms']); // e.g. a request sent straight to the API, skipping the form
+
+        $this->from('/register')
+            ->post('/register', $data)
+            ->assertRedirect('/register')
+            ->assertSessionHasErrors('terms');
+
+        $this->assertDatabaseCount('pending_registrations', 0);
+        Mail::assertNothingSent();
     }
 }

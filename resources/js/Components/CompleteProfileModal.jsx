@@ -1,6 +1,7 @@
 import { router, useForm } from '@inertiajs/react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { ErrorMessage, Field, SubmitButton } from '@/Components/AuthUi';
+import LegalModal from '@/Components/LegalModal';
 import { cx, inputClass, ui } from '@/Components/authStyles';
 
 /**
@@ -12,6 +13,8 @@ import { cx, inputClass, ui } from '@/Components/authStyles';
  * (EnsureProfileIsComplete middleware), so hiding it in DevTools unlocks nothing.
  */
 export default function CompleteProfileModal({ email, firstName = '', middleName = '', lastName = '', photoUrl }) {
+    // Which legal document is open in the popup: 'terms', 'privacy' or null.
+    const [legalDoc, setLegalDoc] = useState(null);
     const form = useForm({
         first_name: firstName,
         middle_name: middleName,
@@ -19,6 +22,7 @@ export default function CompleteProfileModal({ email, firstName = '', middleName
         username: '',
         phone: '',
         address: '',
+        terms: false, // unchecked by default; the server also requires it
     });
 
     // Lock page scroll and swallow Escape while the modal is open.
@@ -116,13 +120,31 @@ export default function CompleteProfileModal({ email, firstName = '', middleName
             <input type="text" autoComplete="street-address" placeholder="House no., street, city" required {...bind('address', 'profile-address')}/>
           </Field>
 
-          <SubmitButton processing={form.processing} busyLabel="Saving…">Save and continue</SubmitButton>
+          <div className={ui.field}>
+            <div className={ui.checkRow}>
+              <input id="profile-terms" type="checkbox" className={ui.checkbox} checked={form.data.terms} onChange={(event) => {
+                form.setData('terms', event.target.checked);
+                if (form.errors.terms) form.clearErrors('terms');
+              }} aria-invalid={Boolean(form.errors.terms)} aria-describedby={form.errors.terms ? 'profile-terms-error' : undefined}/>
+              <label htmlFor="profile-terms" className="text-[15px] leading-normal text-[#5d6475]">
+                I have read and agree to the{' '}
+                <button type="button" className={ui.linkButton} onClick={(event) => { event.preventDefault(); setLegalDoc('terms'); }}>Terms and Conditions</button>
+                {' '}and{' '}
+                <button type="button" className={ui.linkButton} onClick={(event) => { event.preventDefault(); setLegalDoc('privacy'); }}>Privacy Policy</button>
+              </label>
+            </div>
+            {form.errors.terms && <p id="profile-terms-error" className={ui.fieldError} role="alert">{form.errors.terms}</p>}
+          </div>
+
+          <SubmitButton processing={form.processing} disabled={!form.data.terms} busyLabel="Saving…">Save and continue</SubmitButton>
 
           <p className="mt-0.5 text-center text-sm leading-normal text-[#5d6475]">
             Not you?{' '}
             <button type="button" className={ui.linkButton} onClick={() => router.post('/logout')}>Log out</button>
           </p>
         </form>
+
+        {legalDoc && <LegalModal doc={legalDoc} onClose={() => setLegalDoc(null)}/>}
       </div>
     </div>);
 }

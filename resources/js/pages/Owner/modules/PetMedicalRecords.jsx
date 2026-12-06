@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import FilterIcon from "@/Components/FilterIcon";
 import SearchField from "@/Components/SearchField";
 import { PetAvatar } from "../../shared/dashboard/PetAvatar";
 import PatientRecordModal, { formatDate, formatTime } from "../../Veterinarian/components/PatientRecordModal";
@@ -91,7 +92,7 @@ export default function PetMedicalRecords({ records = [] }) {
       <div className="flex flex-wrap items-end gap-4 rounded-2xl bg-white px-6! py-4! shadow-sm">
         <label className="flex min-w-[16rem] flex-[2] flex-col gap-1 text-xs text-gray-500">
           Search
-          <SearchField value={search} onChange={withReset(setSearch)} placeholder="Search by pet name, owner, breed, veterinarian..." className="w-full rounded-lg border border-gray-300 py-2! pl-4! pr-9! text-sm focus:border-paw-blue focus:outline-none"/>
+          <SearchField value={search} onChange={withReset(setSearch)} placeholder="Search by pet name, owner, breed, veterinarian..." className="w-full"/>
         </label>
         <label className="flex flex-col gap-1 text-xs text-gray-500">
           Species
@@ -114,7 +115,7 @@ export default function PetMedicalRecords({ records = [] }) {
           </select>
         </label>
         <button type="button" onClick={() => setShowFilters((open) => !open)} aria-expanded={showFilters} className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3! py-2! text-sm text-gray-700 hover:bg-gray-50">
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" strokeLinecap="round"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+            <FilterIcon/>
             Filters{extraFilterCount > 0 && <span className="rounded-full bg-paw-blue px-1.5! text-[10px] font-bold text-white">{extraFilterCount}</span>}
           </button>
         <button type="button" onClick={reset} disabled={!isFiltered} className="flex items-center gap-1.5 pb-2! text-sm font-medium text-paw-blue hover:text-paw-blue-dark disabled:cursor-default disabled:text-gray-400">
