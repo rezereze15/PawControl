@@ -46,11 +46,24 @@ final class RegistrationRules
         ];
     }
 
+    /**
+     * Strength rules for every new password (sign-up, reset, change password): at least
+     * 8 characters, a capital letter, a number and a special character. `regex` covers the
+     * capital letter, because Password::mixedCase() would also demand a lowercase letter.
+     * Keep in sync with resources/js/Components/PasswordRequirements.jsx.
+     *
+     * @return array<int, mixed>
+     */
+    public static function passwordStrength(): array
+    {
+        return [Password::min(8)->numbers()->symbols(), 'regex:/\p{Lu}/u'];
+    }
+
     /** @return array<string, array<int, mixed>> */
     public static function password(): array
     {
         return [
-            'password' => ['required', 'confirmed', Password::min(8)],
+            'password' => ['required', 'confirmed', ...self::passwordStrength()],
         ];
     }
 
@@ -72,6 +85,7 @@ final class RegistrationRules
     {
         return [
             'terms.accepted' => 'You must accept the Terms and Conditions and Privacy Policy to sign up.',
+            'password.regex' => 'The password must contain at least one capital letter.',
         ];
     }
 

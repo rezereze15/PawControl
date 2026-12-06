@@ -1,7 +1,7 @@
 import { router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import CodeInput from '@/Components/CodeInput';
-import { ErrorMessage, SubmitButton, SuccessMessage } from '@/Components/AuthUi';
+import { FloatingNote, SubmitButton, SuccessMessage } from '@/Components/AuthUi';
 import { ui } from '@/Components/authStyles';
 
 /**
@@ -60,20 +60,20 @@ export default function CodeVerificationForm({ verifyUrl, resendUrl, resendAvail
 
       <div className={ui.field}>
         <span id="code-label" className={ui.label}>Verification code</span>
-        <CodeInput ref={codeInput} length={codeLength} invalid={Boolean(form.errors.code)} labelledBy="code-label" onChange={handleCodeChange}/>
+        <div className="relative">
+          {form.errors.code && <FloatingNote id="code-error">{form.errors.code}</FloatingNote>}
+          <CodeInput ref={codeInput} length={codeLength} invalid={Boolean(form.errors.code)} labelledBy="code-label" onChange={handleCodeChange}/>
+        </div>
       </div>
-
-      {form.errors.code && <ErrorMessage>{form.errors.code}</ErrorMessage>}
 
       <SubmitButton processing={form.processing} disabled={!complete} busyLabel="Verifying…">Verify</SubmitButton>
 
-      <div className={ui.resend}>
+      <div className={`${ui.resend} relative`}>
+        {resendError && <FloatingNote>{resendError}</FloatingNote>}
         <span>Didn&apos;t get the code?</span>{' '}
         <button type="button" className={ui.linkButton} onClick={resend} disabled={cooldown > 0 || resending}>
           {resending ? 'Sending…' : cooldown > 0 ? `Resend code in ${cooldown}s` : 'Resend code'}
-        </button>
-        {resendError && <p className={ui.fieldError} role="alert">{resendError}</p>}
-      </div>
+        </button>      </div>
 
       {backLink && <div className={ui.center}>{backLink}</div>}
     </form>);

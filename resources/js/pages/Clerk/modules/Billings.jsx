@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import FilterIcon from '@/Components/FilterIcon';
+import FilterButton from '@/Components/FilterButton';
 import { router, usePoll } from '@inertiajs/react';
 import SearchField from '@/Components/SearchField';
 import Skeleton from '@/Components/Skeleton';
@@ -187,10 +187,7 @@ export function ClerkBillings({ billings = [] }) {
           <SelectField label="Last Visit" value={lastVisit} onChange={withReset(setLastVisit)}>
             {LAST_VISIT_RANGES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
           </SelectField>
-          <button type="button" onClick={() => setShowMore((open) => !open)} aria-expanded={showMore} className={`flex h-10 items-center gap-2 rounded-lg border px-4 text-sm transition ${showMore ? 'border-paw-blue bg-paw-blue-soft text-paw-blue' : 'border-gray-300 text-[#1a0a3c] hover:bg-gray-50'}`}>
-            <FilterIcon/>
-            Filters
-          </button>
+          <FilterButton open={showMore} onClick={() => setShowMore((open) => !open)}/>
           <button type="button" onClick={resetFilters} className="flex h-10 items-center gap-1.5 px-2 text-sm font-medium text-paw-blue transition hover:text-paw-blue-dark">
             <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
               <path d="M21 12a9 9 0 1 1-3-6.7L21 8" strokeLinecap="round" strokeLinejoin="round"/>

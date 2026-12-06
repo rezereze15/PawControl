@@ -2,7 +2,8 @@ import { useForm } from "@inertiajs/react";
 import { useState } from "react";
 import GoogleButton from "@/Components/GoogleButton";
 import LegalModal from "@/Components/LegalModal";
-import { Field, SubmitButton } from "@/Components/AuthUi";
+import PasswordRequirements, { PASSWORD_POPUP_GROUP, PASSWORD_WEAK_MESSAGE, passwordIsStrong } from "@/Components/PasswordRequirements";
+import { Field, FloatingNote, SubmitButton } from "@/Components/AuthUi";
 import { inputClass, ui } from "@/Components/authStyles";
 
 // Re-exported so existing imports (`import { Field } from '@/Components/RegisterForm'`) keep working.
@@ -11,6 +12,7 @@ export { Field };
 /** `onSwitchToLogin` (optional): in the landing page modal, swap to the login card instead of navigating. */
 export default function RegisterForm({ onSwitchToLogin }) {
     const [showPassword, setShowPassword] = useState(false);
+    const [showConfirm, setShowConfirm] = useState(false);
     // Which legal document is open in the popup: "terms", "privacy" or null.
     const [legalDoc, setLegalDoc] = useState(null);
     const form = useForm({
@@ -27,6 +29,11 @@ export default function RegisterForm({ onSwitchToLogin }) {
     });
     function submit(event) {
         event.preventDefault();
+        // Same rule as the server (RegistrationRules::password): catch it here without a round trip.
+        if (!passwordIsStrong(form.data.password)) {
+            form.setError("password", PASSWORD_WEAK_MESSAGE);
+            return;
+        }
         form.post("/register", { onError: () => form.reset("password", "password_confirmation") });
     }
     // Shared props for each input: value binding, error state and a11y wiring.
@@ -73,19 +80,27 @@ export default function RegisterForm({ onSwitchToLogin }) {
 
       <div className={ui.grid2}>
         <Field id="password" label="Password" required error={form.errors.password}>
-          <div className={ui.passwordWrap}>
-            <input type={showPassword ? "text" : "password"} autoComplete="new-password" placeholder="At least 8 characters" required {...bind("password", "password", ui.passwordInputPad)}/>
-            <button type="button" className={ui.toggle} onClick={() => setShowPassword((shown) => !shown)} aria-pressed={showPassword} aria-controls="password password-confirmation">
+          <div className={`${ui.passwordWrap} ${PASSWORD_POPUP_GROUP}`}>
+            {/* Floating checklist above the box while typing (hidden while the field shows an error). */}
+            {!form.errors.password && <PasswordRequirements id="password-hint" password={form.data.password}/>}
+            <input type={showPassword ? "text" : "password"} autoComplete="new-password" placeholder="Enter password" required {...bind("password", "password", ui.passwordInputPad)} aria-describedby={form.errors.password ? "password-error" : form.data.password ? "password-hint" : undefined}/>
+            <button type="button" className={ui.toggle} onClick={() => setShowPassword((shown) => !shown)} aria-pressed={showPassword} aria-controls="password">
               {showPassword ? "Hide" : "Show"}
             </button>
           </div>
         </Field>
         <Field id="password-confirmation" label="Confirm password" required error={form.errors.password_confirmation}>
-          <input type={showPassword ? "text" : "password"} autoComplete="new-password" placeholder="Re-enter password" required {...bind("password_confirmation", "password-confirmation")}/>
+          <div className={ui.passwordWrap}>
+            <input type={showConfirm ? "text" : "password"} autoComplete="new-password" placeholder="Re-enter password" required {...bind("password_confirmation", "password-confirmation", ui.passwordInputPad)}/>
+            <button type="button" className={ui.toggle} onClick={() => setShowConfirm((shown) => !shown)} aria-pressed={showConfirm} aria-controls="password-confirmation">
+              {showConfirm ? "Hide" : "Show"}
+            </button>
+          </div>
         </Field>
       </div>
 
-      <div className={ui.field}>
+      <div className={`${ui.field} relative`}>
+        {form.errors.terms && <FloatingNote id="terms-error">{form.errors.terms}</FloatingNote>}
         <div className={ui.checkRow}>
           <input id="terms" type="checkbox" className={ui.checkbox} checked={form.data.terms} onChange={(event) => {
             form.setData("terms", event.target.checked);
@@ -98,7 +113,6 @@ export default function RegisterForm({ onSwitchToLogin }) {
             <button type="button" className={ui.linkButton} onClick={(event) => { event.preventDefault(); setLegalDoc("privacy"); }}>Privacy Policy</button>
           </label>
         </div>
-        {form.errors.terms && <p id="terms-error" className={ui.fieldError} role="alert">{form.errors.terms}</p>}
       </div>
 
       <SubmitButton processing={form.processing} disabled={!form.data.terms} busyLabel="Sending code…">Create account</SubmitButton>

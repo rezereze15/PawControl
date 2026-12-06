@@ -24,8 +24,8 @@ class RegistrationVerificationTest extends TestCase
             'address' => '123 Main St',
             'email' => 'jane@gmail.com',
             'phone' => '09171234567',
-            'password' => 'password123',
-            'password_confirmation' => 'password123',
+            'password' => 'Password1!',
+            'password_confirmation' => 'Password1!',
             'terms' => true,
         ], $overrides);
     }
@@ -74,7 +74,7 @@ class RegistrationVerificationTest extends TestCase
         $this->assertAuthenticatedAs($user);
         $this->assertNotNull($user->email_verified_at);
         $this->assertSame('janedoe', $user->username);
-        $this->assertTrue(Hash::check('password123', $user->password));
+        $this->assertTrue(Hash::check('Password1!', $user->password));
         $this->assertDatabaseCount('pending_registrations', 0);
         $this->assertNotNull($user->terms_accepted_at);
         $this->assertSame(config('app.terms_version'), $user->terms_version);

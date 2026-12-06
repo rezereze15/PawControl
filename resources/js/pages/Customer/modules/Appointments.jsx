@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import FilterIcon from "@/Components/FilterIcon";
+import FilterButton from "@/Components/FilterButton";
 import AppointmentDetailsModal, { appointmentStatusClass, formatAppointmentDate, formatAppointmentTime } from "../components/AppointmentDetailsModal";
 import { leanPhoto } from "../../shared/dashboard/assets";
 import TablePagination, { paginate } from "@/Components/TablePagination";
@@ -86,36 +86,34 @@ function CustomerAppointments({ appointments = [], onBookAppointment }) {
                     <label className="min-w-0 text-xs font-semibold text-slate-500">
                         Search
                         <span className="relative mt-1.5 block">
-                            <input type="search" value={search} onChange={(event) => updateFilter(setSearch, event.target.value)} placeholder="Search by pet name, service or reference..." className="h-12 w-full rounded-lg border border-gray-300 bg-white pl-4 pr-9 text-sm font-normal text-[#1a0a3c] outline-none placeholder:text-gray-400 focus:border-paw-blue" />
+                            <input type="search" value={search} onChange={(event) => updateFilter(setSearch, event.target.value)} placeholder="Search by pet name, service or reference..." className="h-10 w-full rounded-lg border border-gray-300 bg-white pl-4 pr-9 text-sm font-normal text-[#1a0a3c] outline-none placeholder:text-gray-400 focus:border-paw-blue" />
                             <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"><SearchIcon /></span>
                         </span>
                     </label>
 
                     <label className="min-w-0 text-xs font-semibold text-slate-500">
                         Species
-                        <select value={species} onChange={(event) => updateFilter(setSpecies, event.target.value)} className="mt-1.5 h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal text-slate-700 outline-none focus:border-violet-500 focus:ring-3 focus:ring-violet-100">
+                        <select value={species} onChange={(event) => updateFilter(setSpecies, event.target.value)} className="mt-1.5 h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm font-normal text-[#1a0a3c] outline-none focus:border-paw-blue">
                             <option>All Species</option>{speciesOptions.map((option) => <option key={option}>{option}</option>)}
                         </select>
                     </label>
 
                     <label className="min-w-0 text-xs font-semibold text-slate-500">
                         Status
-                        <select value={status} onChange={(event) => updateFilter(setStatus, event.target.value)} className="mt-1.5 h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal text-slate-700 outline-none focus:border-violet-500 focus:ring-3 focus:ring-violet-100">
+                        <select value={status} onChange={(event) => updateFilter(setStatus, event.target.value)} className="mt-1.5 h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm font-normal text-[#1a0a3c] outline-none focus:border-paw-blue">
                             <option>All Status</option>{statusOptions.map((option) => <option key={option}>{option}</option>)}
                         </select>
                     </label>
 
                     <label className="min-w-0 text-xs font-semibold text-slate-500">
                         Visit date
-                        <select value={dateRange} onChange={(event) => updateFilter(setDateRange, event.target.value)} className="mt-1.5 h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal text-slate-700 outline-none focus:border-violet-500 focus:ring-3 focus:ring-violet-100">
+                        <select value={dateRange} onChange={(event) => updateFilter(setDateRange, event.target.value)} className="mt-1.5 h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm font-normal text-[#1a0a3c] outline-none focus:border-paw-blue">
                             {["All Time", "Upcoming", "Past Visits"].map((option) => <option key={option}>{option}</option>)}
                         </select>
                     </label>
 
                     <div className="relative flex items-end">
-                        <button type="button" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)} className={`inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl border px-4 text-sm font-semibold transition xl:w-auto ${filtersOpen ? "border-paw-blue bg-paw-blue-soft text-paw-blue" : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"}`}>
-                            <FilterIcon/> Filters {activeFilterCount > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-paw-blue px-1.5 text-[10px] text-white">{activeFilterCount}</span>}
-                        </button>
+                        <FilterButton open={filtersOpen} onClick={() => setFiltersOpen((open) => !open)} count={activeFilterCount} className="w-full xl:w-auto"/>
                         {filtersOpen && <div className="paw-pop absolute right-0 top-full z-20 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-3 shadow-xl">
                             <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-400">Sort by</p>
                             {["Soonest first", "Newest first"].map((option) => <button key={option} type="button" onClick={() => { setSortOrder(option); setFiltersOpen(false); }} className={`block w-full rounded-lg px-3 py-2 text-left text-sm ${sortOrder === option ? "bg-paw-blue-soft font-semibold text-paw-blue" : "text-slate-600 hover:bg-slate-50"}`}>{option}</button>)}
@@ -127,7 +125,7 @@ function CustomerAppointments({ appointments = [], onBookAppointment }) {
                         </div>}
                     </div>
 
-                    <button type="button" onClick={resetFilters} className="inline-flex h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-paw-blue transition hover:bg-paw-blue-soft hover:text-paw-blue-dark">
+                    <button type="button" onClick={resetFilters} className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-paw-blue transition hover:bg-paw-blue-soft hover:text-paw-blue-dark">
                         <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2.3 5.7M4 5v6h6" strokeLinecap="round" strokeLinejoin="round"/></svg> Reset
                     </button>
                 </div>

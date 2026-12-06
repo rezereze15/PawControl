@@ -69,7 +69,6 @@ export const ui = {
     label: 'text-[15px] font-semibold text-[#151b2a]',
     required: 'ml-0.5 text-[#c53030]',
     optional: 'ml-1.5 text-xs font-medium text-[#8a8f9c]',
-    fieldError: 'm-0 text-[13px] leading-[1.4] text-[#c53030]',
     // "I agree to the Terms…" checkbox row (register form + complete-profile modal).
     checkRow: 'flex items-start gap-3',
     checkbox: 'mt-0.5 size-[18px] flex-none cursor-pointer accent-[#45199a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffbb50]',
@@ -80,8 +79,6 @@ export const ui = {
     toggle: 'absolute top-1/2 right-2 h-[34px] -translate-y-1/2 cursor-pointer rounded-[10px] border-0 bg-transparent px-3 text-sm font-semibold text-[#45199a] transition-colors duration-150 hover:bg-[rgb(69_25_154/0.08)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#ffbb50]',
 
     // Messages
-    error: 'm-0 flex items-start gap-2.5 rounded-xl border border-[rgb(197_48_48/0.25)] bg-[#fff5f5] px-3.5 py-3 text-sm leading-[1.45] text-[#9b2c2c] transition-[opacity,translate] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] starting:-translate-y-1 starting:opacity-0 motion-reduce:starting:translate-y-0',
-    errorIcon: 'mt-px size-[18px] flex-none',
     success: 'm-0 rounded-xl border border-[rgb(31_107_58/0.2)] bg-[#effaf3] px-3.5 py-3 text-sm leading-[1.45] text-[#1f6b3a] transition-opacity duration-200 starting:opacity-0',
 
     // Buttons

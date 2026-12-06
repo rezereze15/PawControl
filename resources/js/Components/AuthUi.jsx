@@ -1,15 +1,5 @@
 import { cx, ui } from '@/Components/authStyles';
 
-/** Red alert box with an icon (form-level errors). */
-export function ErrorMessage({ children }) {
-    return (<p className={ui.error} role="alert">
-      <svg viewBox="0 0 20 20" aria-hidden="true" className={ui.errorIcon}>
-        <path fill="currentColor" d="M10 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm0 4a1 1 0 0 1 1 1v3.5a1 1 0 1 1-2 0V7a1 1 0 0 1 1-1Zm0 8.75a1.1 1.1 0 1 1 0-2.2 1.1 1.1 0 0 1 0 2.2Z"/>
-      </svg>
-      <span>{children}</span>
-    </p>);
-}
-
 /** Green notice (e.g. "Password updated. You can now log in."). */
 export function SuccessMessage({ children }) {
     return <p className={ui.success} role="status">{children}</p>;
@@ -23,7 +13,27 @@ export function SubmitButton({ processing = false, disabled = false, busyLabel, 
     </button>);
 }
 
-/** Labelled form field with optional "*" / "Optional" marker and an error line. */
+/**
+ * Small popup that floats ABOVE an input, with an arrow pointing at it. Because it is
+ * absolutely positioned it never changes the size of the form or modal.
+ * The parent must be `relative`. `tone`: "error" (red, with icon) or "plain" (the
+ * password checklist colours its own lines). `className` adds e.g. visibility rules.
+ */
+export function FloatingNote({ id, tone = 'error', role, className = '', children }) {
+    const error = tone === 'error';
+    return (<div id={id} role={role ?? (error ? 'alert' : 'status')} className={cx('pointer-events-none absolute bottom-full left-0 z-30 mb-2 w-max max-w-full rounded-xl border bg-white px-3.5 py-2.5 text-left text-[13px] leading-[1.5] shadow-[0_8px_24px_-6px_rgb(25_4_63/0.25)] transition-[opacity,translate] duration-150 ease-out starting:translate-y-1 starting:opacity-0 motion-reduce:transition-none', error ? 'border-[rgb(197_48_48/0.3)] text-[#9b2c2c]' : 'border-gray-200', className)}>
+      {error ? (<span className="flex items-start gap-2">
+          <svg viewBox="0 0 20 20" aria-hidden="true" className="mt-px size-4 flex-none">
+            <path fill="currentColor" d="M10 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm0 4a1 1 0 0 1 1 1v3.5a1 1 0 1 1-2 0V7a1 1 0 0 1 1-1Zm0 8.75a1.1 1.1 0 1 1 0-2.2 1.1 1.1 0 0 1 0 2.2Z"/>
+          </svg>
+          <span>{children}</span>
+        </span>) : children}
+      {/* Arrow pointing down at the input. */}
+      <span aria-hidden="true" className={cx('absolute top-full left-5 -mt-px h-0 w-0 border-x-[7px] border-t-[7px] border-x-transparent border-t-white', error ? 'drop-shadow-[0_1px_0_rgb(197_48_48/0.3)]' : 'drop-shadow-[0_1px_0_rgb(229_231_235)]')}/>
+    </div>);
+}
+
+/** Labelled form field with optional "*" / "Optional" marker; an error floats above the input. */
 export function Field({ id, label, required = false, optional = false, error, className = '', children }) {
     return (<div className={cx(ui.field, className)}>
       <label htmlFor={id} className={ui.label}>
@@ -31,7 +41,9 @@ export function Field({ id, label, required = false, optional = false, error, cl
         {required && <span className={ui.required} aria-hidden="true">*</span>}
         {optional && <span className={ui.optional}>Optional</span>}
       </label>
-      {children}
-      {error && <p id={`${id}-error`} className={ui.fieldError} role="alert">{error}</p>}
+      <div className="relative">
+        {error && <FloatingNote id={`${id}-error`}>{error}</FloatingNote>}
+        {children}
+      </div>
     </div>);
 }

@@ -176,7 +176,7 @@ class PasswordResetController extends Controller
                 ->withErrors(['email' => 'Your reset session expired. Please request a new code.']);
         }
 
-        $validated = $request->validate(RegistrationRules::password());
+        $validated = $request->validate(RegistrationRules::password(), RegistrationRules::messages());
 
         $user = User::where('email', $email)->first();
 
