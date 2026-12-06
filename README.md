@@ -18,9 +18,10 @@ PawControl is a web-based appointment booking and clinic management system devel
 - Process payments and manage receipts.
 
 ### Clinic Owner
-- Monitor clinic sales and transactions.
-- View daily clinic activities.
-- Access clinic management dashboards.
+-Monitor clinic sales and transactions.
+-View daily clinic activities.
+-Access data analytics and business insights.
+-Receive AI-powered recommendations to support business decisions.
 
 ## Technology Stack
 
@@ -40,13 +41,13 @@ The system aims to reduce manual processes, keep pet records organized, and make
 
 ## Development Team
 
-PawControl was developed by **VAALZ Technologies** as an academic capstone project for Big Paws Animal Clinic.
+PawControl was developed by **VALZ** as an academic PBL1 capstone project for Big Paws Animal Clinic.
 
 **Developers:**
-- Aaron John Balaba
-- Zion Andrew Siason
-- Vincent Sola
-- Angelus Lean Trias
+- [Aaron John Balaba](https://github.com/aaron23balaba)
+- [Zion Andrew Siason](https://github.com/Zayunnn)
+- [Vincent Sola](https://github.com/rezereze15)
+- [Angelus Lean Trias](https://github.com/Zayunnn)
 
 ---
 
