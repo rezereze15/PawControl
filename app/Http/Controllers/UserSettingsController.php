@@ -5,10 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\SupabaseStorage;
+use App\Support\RegistrationRules;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Validation\Rules\Password;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
@@ -91,8 +91,9 @@ class UserSettingsController extends Controller
     {
         $validated = $request->validate([
             'current_password' => ['required', 'current_password'],
-            'password' => ['required', 'confirmed', 'different:current_password', Password::min(8)->letters()->numbers()],
+            'password' => ['required', 'confirmed', 'different:current_password', ...RegistrationRules::passwordStrength()],
         ], [
+            ...RegistrationRules::messages(),
             'current_password.current_password' => 'Your current password is incorrect.',
             'password.different' => 'Your new password must be different from your current password.',
         ]);

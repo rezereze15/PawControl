@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useForm } from "@inertiajs/react";
 import { PersonIcon } from "../../shared/dashboard/Icons";
 import UserAvatar from "@/Components/UserAvatar";
+import PasswordRequirements, { PASSWORD_POPUP_GROUP, PASSWORD_WEAK_MESSAGE, passwordIsStrong } from "@/Components/PasswordRequirements";
 
 const ROLE_LABELS = { admin: "Admin", owner: "Clinic Owner", veterinarian: "Veterinarian", clerk: "Clerk", customer: "Pet Owner" };
 const input = "w-full rounded-full border border-gray-300 bg-white px-4 py-2 text-sm text-gray-800 focus:border-paw-blue focus:outline-none focus:ring-1 focus:ring-paw-blue";
@@ -18,11 +19,13 @@ function FieldError({ message }) {
     return message ? <p className="mt-1 text-xs text-red-600" role="alert">{message}</p> : null;
 }
 
-function PasswordInput({ id, label, value, onChange, error, autoComplete, placeholder }) {
+/** `showRequirements`: float the live password checklist above the box while typing (new password only). */
+function PasswordInput({ id, label, value, onChange, error, autoComplete, placeholder, showRequirements = false }) {
     const [visible, setVisible] = useState(false);
     return (<div>
       <label htmlFor={id} className="mb-1 block text-xs font-bold text-[#1a0a3c]">{label}</label>
-      <div className="relative">
+      <div className={`relative ${PASSWORD_POPUP_GROUP}`}>
+        {showRequirements && !error && <PasswordRequirements id={`${id}-hint`} password={value}/>}
         <input id={id} type={visible ? "text" : "password"} value={value} onChange={(event) => onChange(event.target.value)} autoComplete={autoComplete} placeholder={placeholder} className={`${input} pr-10`} required/>
         <button type="button" onClick={() => setVisible((v) => !v)} aria-label={visible ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
           <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
@@ -31,8 +34,7 @@ function PasswordInput({ id, label, value, onChange, error, autoComplete, placeh
           </svg>
         </button>
       </div>
-      <FieldError message={error}/>
-    </div>);
+      <FieldError message={error}/>    </div>);
 }
 
 export default function UserSettings({ profile = {} }) {
@@ -78,6 +80,11 @@ export default function UserSettings({ profile = {} }) {
 
     function savePassword(event) {
         event.preventDefault();
+        // Same rules as the server: catch them here without a round trip.
+        if (!passwordIsStrong(password.data.password)) {
+            password.setError("password", PASSWORD_WEAK_MESSAGE);
+            return;
+        }
         password.put("/settings/password", {
             preserveScroll: true,
             onSuccess: () => password.reset(),
@@ -148,7 +155,7 @@ export default function UserSettings({ profile = {} }) {
           </h2>
           <form onSubmit={savePassword} className="flex flex-col gap-4">
             <PasswordInput id="current-password" label="Current Password" value={password.data.current_password} onChange={(v) => password.setData("current_password", v)} error={password.errors.current_password} autoComplete="current-password" placeholder="Enter current password"/>
-            <PasswordInput id="new-password" label="New Password" value={password.data.password} onChange={(v) => password.setData("password", v)} error={password.errors.password} autoComplete="new-password" placeholder="At least 8 characters, letters and numbers"/>
+            <PasswordInput id="new-password" label="New Password" value={password.data.password} onChange={(v) => { password.setData("password", v); if (password.errors.password) password.clearErrors("password"); }} error={password.errors.password} autoComplete="new-password" placeholder="Enter new password" showRequirements/>
             <PasswordInput id="confirm-password" label="Confirm New Password" value={password.data.password_confirmation} onChange={(v) => password.setData("password_confirmation", v)} error={password.errors.password_confirmation} autoComplete="new-password" placeholder="Confirm new password"/>
             <div className="flex justify-end">
               <button type="submit" disabled={password.processing} className="rounded-lg bg-paw-blue px-6 py-2 text-xs font-bold text-white hover:bg-paw-blue-dark disabled:opacity-60">{password.processing ? "Updating…" : "Update Password"}</button>

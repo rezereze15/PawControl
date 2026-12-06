@@ -142,7 +142,7 @@ class PasswordResetTest extends TestCase
     public function test_reset_page_requires_verified_code(): void
     {
         $this->get(route('password.reset'))->assertRedirect(route('password.request'));
-        $this->post(route('password.update'), ['password' => 'new-password1', 'password_confirmation' => 'new-password1'])
+        $this->post(route('password.update'), ['password' => 'NewPassword1!', 'password_confirmation' => 'NewPassword1!'])
             ->assertRedirect(route('password.request'));
         $this->get(route('password.code'))->assertRedirect(route('password.request'));
     }
@@ -163,19 +163,19 @@ class PasswordResetTest extends TestCase
         $this->post(route('password.update'), ['password' => 'short', 'password_confirmation' => 'short'])
             ->assertSessionHasErrors('password');
 
-        $this->post(route('password.update'), ['password' => 'new-password1', 'password_confirmation' => 'new-password1'])
+        $this->post(route('password.update'), ['password' => 'NewPassword1!', 'password_confirmation' => 'NewPassword1!'])
             ->assertRedirect(route('login'))
             ->assertSessionHas('success', 'Password updated. You can now log in.');
 
         $user->refresh();
-        $this->assertTrue(Hash::check('new-password1', $user->password));
+        $this->assertTrue(Hash::check('NewPassword1!', $user->password));
         $this->assertNotSame($oldRememberToken, $user->remember_token);
 
         // The verified flag is gone: the reset page can't be reused.
         $this->get(route('password.reset'))->assertRedirect(route('password.request'));
 
         $this->post('/login', ['username' => 'janedoe', 'password' => 'old-password1'])->assertSessionHasErrors('username');
-        $this->post('/login', ['username' => 'janedoe', 'password' => 'new-password1'])->assertRedirect(route('dashboard'));
+        $this->post('/login', ['username' => 'janedoe', 'password' => 'NewPassword1!'])->assertRedirect(route('dashboard'));
         $this->assertAuthenticatedAs($user);
     }
 

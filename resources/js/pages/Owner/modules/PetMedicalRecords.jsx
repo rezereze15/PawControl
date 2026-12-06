@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import FilterIcon from "@/Components/FilterIcon";
+import FilterButton from "@/Components/FilterButton";
 import SearchField from "@/Components/SearchField";
 import { PetAvatar } from "../../shared/dashboard/PetAvatar";
 import PatientRecordModal, { formatDate, formatTime } from "../../Veterinarian/components/PatientRecordModal";
@@ -114,10 +114,7 @@ export default function PetMedicalRecords({ records = [] }) {
             {LAST_VISIT_RANGES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
           </select>
         </label>
-        <button type="button" onClick={() => setShowFilters((open) => !open)} aria-expanded={showFilters} className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3! py-2! text-sm text-gray-700 hover:bg-gray-50">
-            <FilterIcon/>
-            Filters{extraFilterCount > 0 && <span className="rounded-full bg-paw-blue px-1.5! text-[10px] font-bold text-white">{extraFilterCount}</span>}
-          </button>
+        <FilterButton open={showFilters} onClick={() => setShowFilters((open) => !open)} count={extraFilterCount}/>
         <button type="button" onClick={reset} disabled={!isFiltered} className="flex items-center gap-1.5 pb-2! text-sm font-medium text-paw-blue hover:text-paw-blue-dark disabled:cursor-default disabled:text-gray-400">
           <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" strokeLinecap="round" strokeLinejoin="round"/><path d="M3 3v5h5" strokeLinecap="round" strokeLinejoin="round"/></svg>
           Reset

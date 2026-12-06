@@ -1,27 +1,56 @@
-# Laravel + React Starter Kit
+# PawControl
+### Easy Appointments, Healthy Pets, Big Paws.
 
-## Introduction
+PawControl is a web-based appointment booking and clinic management system developed for Big Paws Animal Clinic. It provides a centralized platform for pet owners and clinic staff to manage appointments, pet medical records, billing, and daily clinic operations.
 
-Our React starter kit provides a robust, modern starting point for building Laravel applications with a React frontend using [Inertia](https://inertiajs.com).
+## Features
 
-Inertia allows you to build modern, single-page React applications using classic server-side routing and controllers. This lets you enjoy the frontend power of React combined with the incredible backend productivity of Laravel and lightning-fast Vite compilation.
+### Pet Owners
+- Manage pet profiles and information.
+- Book veterinary appointments online.
+- View medical records and appointment history.
+- Receive email notifications and updates.
 
-This React starter kit utilizes React, TypeScript, and Tailwind, but **does not include any authentication scaffolding**.
+### Clinic Staff
+- Manage appointment requests and schedules.
+- Create and update pet medical records.
+- Record consultations and visit history.
+- Process payments and manage receipts.
 
-## Official Documentation
+### Clinic Owner
+- Monitor clinic sales and transactions.
+- View daily clinic activities.
+- Access data analytics and business insights.
+- Receive AI-powered recommendations to support business decisions.
 
-Documentation for all Laravel starter kits can be found on the [Laravel website](https://laravel.com/docs/starter-kits).
+## Technology Stack
 
-## Contributing
+| Technology | Purpose |
+|---|---|
+| Laravel | Backend framework |
+| React | Frontend library |
+| Inertia.js | Application integration |
+| Tailwind CSS | UI styling |
+| Supabase | Database services |
 
-Thank you for considering contributing to our starter kit! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+## About the Project
 
-All contributions to the Starter Kits from now on should be made through [Maestro](https://github.com/laravel/maestro).
+PawControl was developed as an academic capstone project to help Big Paws Animal Clinic organize its operations and improve access to veterinary services.
 
-## Code of Conduct
+The system aims to reduce manual processes, keep pet records organized, and make appointment management more convenient for pet owners and clinic staff.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Development Team
 
-## License
+PawControl was developed by **Group VALZ** as an academic PBL1 capstone project for Big Paws Animal Clinic.
 
-The Laravel + React starter kit is open-sourced software licensed under the MIT license.
+**Developers:**
+- [Aaron John Balaba](https://github.com/aaron23balaba)
+- [Zion Andrew Siason](https://github.com/Zayunnn)
+- [Vincent Sola](https://github.com/rezereze15)
+- [Angelus Lean Trias](https://github.com/Zayunnn)
+
+---
+
+**PawControl**
+
+*Easy Appointments, Healthy Pets, Big Paws.*

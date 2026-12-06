@@ -1,6 +1,6 @@
 import { router, useForm } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
-import { ErrorMessage, Field, SubmitButton } from '@/Components/AuthUi';
+import { Field, FloatingNote, SubmitButton } from '@/Components/AuthUi';
 import LegalModal from '@/Components/LegalModal';
 import { cx, inputClass, ui } from '@/Components/authStyles';
 
@@ -61,7 +61,6 @@ export default function CompleteProfileModal({ email, firstName = '', middleName
         'aria-describedby': form.errors[field] ? `${id}-error` : undefined,
     });
 
-    const errorCount = Object.keys(form.errors).length;
     const avatarClass = 'size-10 flex-none rounded-full object-cover shadow-[0_0_0_2px_#fff,0_0_0_3px_#ffbb50]';
 
     return (<div className="fixed inset-0 z-[1000] grid place-items-center overflow-y-auto p-4 text-[#151b2a] max-[560px]:place-items-start max-[560px]:p-3">
@@ -91,10 +90,6 @@ export default function CompleteProfileModal({ email, firstName = '', middleName
         </div>
 
         <form className={ui.formTight} onSubmit={submit} noValidate>
-          {errorCount > 0 && (<ErrorMessage>
-              Please fix the highlighted {errorCount === 1 ? 'field' : 'fields'} below.
-            </ErrorMessage>)}
-
           <div className={ui.grid3}>
             <Field id="profile-first-name" label="First name" required error={form.errors.first_name}>
               <input type="text" autoComplete="given-name" placeholder="First name" required {...bind('first_name', 'profile-first-name')}/>
@@ -120,7 +115,8 @@ export default function CompleteProfileModal({ email, firstName = '', middleName
             <input type="text" autoComplete="street-address" placeholder="House no., street, city" required {...bind('address', 'profile-address')}/>
           </Field>
 
-          <div className={ui.field}>
+          <div className={`${ui.field} relative`}>
+            {form.errors.terms && <FloatingNote id="profile-terms-error">{form.errors.terms}</FloatingNote>}
             <div className={ui.checkRow}>
               <input id="profile-terms" type="checkbox" className={ui.checkbox} checked={form.data.terms} onChange={(event) => {
                 form.setData('terms', event.target.checked);
@@ -133,7 +129,6 @@ export default function CompleteProfileModal({ email, firstName = '', middleName
                 <button type="button" className={ui.linkButton} onClick={(event) => { event.preventDefault(); setLegalDoc('privacy'); }}>Privacy Policy</button>
               </label>
             </div>
-            {form.errors.terms && <p id="profile-terms-error" className={ui.fieldError} role="alert">{form.errors.terms}</p>}
           </div>
 
           <SubmitButton processing={form.processing} disabled={!form.data.terms} busyLabel="Saving…">Save and continue</SubmitButton>

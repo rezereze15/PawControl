@@ -97,15 +97,15 @@ class UserSettingsTest extends TestCase
             $this->actingAs($user)
                 ->put(route('settings.password.update'), [
                     'current_password' => 'oldpass123',
-                    'password' => 'newpass123',
-                    'password_confirmation' => 'newpass123',
+                    'password' => 'NewPass123!',
+                    'password_confirmation' => 'NewPass123!',
                 ])
                 ->assertSessionHasNoErrors();
 
             $user->refresh();
             $this->assertSame("New {$role} address", $user->address, $role);
             $this->assertNotNull($user->profile_photo_path, $role);
-            $this->assertTrue(Hash::check('newpass123', $user->password), $role);
+            $this->assertTrue(Hash::check('NewPass123!', $user->password), $role);
             $this->assertSame($role, $user->role, 'Settings never change the role.');
         }
     }
@@ -146,8 +146,8 @@ class UserSettingsTest extends TestCase
         $this->actingAs($user)
             ->put(route('settings.password.update'), [
                 'current_password' => 'wrong-pass1',
-                'password' => 'newpass123',
-                'password_confirmation' => 'newpass123',
+                'password' => 'NewPass123!',
+                'password_confirmation' => 'NewPass123!',
             ])
             ->assertSessionHasErrors('current_password');
         $this->assertTrue(Hash::check('oldpass123', $user->fresh()->password));
@@ -155,11 +155,35 @@ class UserSettingsTest extends TestCase
         $this->actingAs($user)
             ->put(route('settings.password.update'), [
                 'current_password' => 'oldpass123',
-                'password' => 'newpass123',
-                'password_confirmation' => 'newpass123',
+                'password' => 'NewPass123!',
+                'password_confirmation' => 'NewPass123!',
             ])
             ->assertSessionHasNoErrors();
-        $this->assertTrue(Hash::check('newpass123', $user->fresh()->password));
+        $this->assertTrue(Hash::check('NewPass123!', $user->fresh()->password));
+    }
+
+    public function test_new_password_needs_a_capital_letter_a_number_a_symbol_and_8_characters(): void
+    {
+        $user = $this->makeCustomer(['password' => Hash::make('oldpass123')]);
+
+        $weak = [
+            'Sh0rt!',       // too short
+            'newpass123!',  // no capital letter
+            'NewPassword!', // no number
+            'NewPass1234',  // no special character
+        ];
+
+        foreach ($weak as $password) {
+            $this->actingAs($user)
+                ->put(route('settings.password.update'), [
+                    'current_password' => 'oldpass123',
+                    'password' => $password,
+                    'password_confirmation' => $password,
+                ])
+                ->assertSessionHasErrors('password');
+        }
+
+        $this->assertTrue(Hash::check('oldpass123', $user->fresh()->password));
     }
 
     private function png(): UploadedFile

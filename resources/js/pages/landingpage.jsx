@@ -189,28 +189,6 @@ export default function App({ authModal = null, maskedEmail, resendAvailableIn, 
         </div>
       </section>
 
-      {/* ABOUT US: centred like the other sections; the highlights list stays left-aligned inside.
-          scroll-mt: land below the sticky header, like #how-it-works. */}
-      <section id="about" className="relative mx-automax-w-[860px] scroll-mt-[98px] px-[38px] pt-10 pb-20 text-center max-[900px]:scroll-mt-[84px] max-[640px]:px-5 max-[640px]:pb-[54px]">
-        <div>
-          <p className="mb-3.5 text-[26px] font-bold tracking-[0.02em] text-[#45199a]">About Us</p>
-          <h2 className="mb-5 text-[38px] leading-[1.15] font-extrabold text-[#111827] max-[640px]:text-[29px]">Big Paws Animal Clinic</h2>
-          <p className="mb-4 text-[17px] leading-relaxed text-[#333]">Big Paws Animal Clinic is a veterinary clinic in Fairview dedicated to keeping your pets healthy and safe — from in-depth diagnosis to intensive care, surgery and round-the-clock emergencies.</p>
-          <p className="mb-6 text-[17px] leading-relaxed text-[#333]">PawControl is our online booking and records system. Book visits, keep your pets' information in one place and get email reminders, so your time at the clinic is spent on what matters most: your pet.</p>
-          <ul className="mx-auto mb-8 flex w-fit list-none flex-col gap-3 text-left">
-            {ABOUT_HIGHLIGHTS.map((item) => (<li key={item} className="flex items-start gap-3 text-[17px] font-semibold text-[#111827]">
-                <span className="mt-0.5 flex size-6 flex-none items-center justify-center rounded-full bg-[#EDE9F8] text-[#45199a]" aria-hidden="true">
-                  <svg viewBox="0 0 20 20" className="size-3.5" fill="none"><path d="M5 10.5l3 3 7-7" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                </span>
-                {item}
-              </li>))}
-          </ul>
-          <Link href={bookHref} className={`${HERO_BTN} ${HERO_BTN_PRIMARY}`} onClick={openAuth('register')}>
-            <span>Book an Appointment</span>
-          </Link>
-        </div>
-      </section>
-
       {/* HOW IT WORKS: sits on the shared glow background, plus a faint dot pattern (::before) */}
       <div className="relative before:pointer-events-none before:absolute before:inset-0 before:bg-[radial-gradient(rgb(25_4_63/0.12)_1px,transparent_1.2px)] before:bg-size-[24px_24px] before:opacity-35 before:[mask-image:linear-gradient(180deg,transparent_0%,#000_30%,#000_70%,transparent_100%)]">
       {/* scroll-mt: land below the sticky header (84px + 6px stripe; 70px + 6px on tablet) */}
@@ -247,6 +225,28 @@ export default function App({ authModal = null, maskedEmail, resendAvailableIn, 
                 <p className="text-[16px] leading-normal text-[#333]">{service.description}</p>
               </li>))}
           </ul>
+        </div>
+      </section>
+
+      {/* ABOUT US: last section before the footer. Centred like the other sections; the highlights
+          list stays left-aligned inside. scroll-mt: land below the sticky header, like #how-it-works. */}
+      <section id="about" className="relative mx-automax-w-[860px] scroll-mt-[98px] px-[38px] pt-10 pb-20 text-center max-[900px]:scroll-mt-[84px] max-[640px]:px-5 max-[640px]:pb-[54px]">
+        <div>
+          <p className="mb-3.5 text-[26px] font-bold tracking-[0.02em] text-[#45199a]">About Us</p>
+          <h2 className="mb-5 text-[38px] leading-[1.15] font-extrabold text-[#111827] max-[640px]:text-[29px]">Big Paws Animal Clinic</h2>
+          <p className="mb-4 text-[17px] leading-relaxed text-[#333]">Big Paws Animal Clinic is a veterinary clinic in Fairview dedicated to keeping your pets healthy and safe — from in-depth diagnosis to intensive care, surgery and round-the-clock emergencies.</p>
+          <p className="mb-6 text-[17px] leading-relaxed text-[#333]">PawControl is our online booking and records system. Book visits, keep your pets' information in one place and get email reminders, so your time at the clinic is spent on what matters most: your pet.</p>
+          <ul className="mx-auto mb-8 flex w-fit list-none flex-col gap-3 text-left">
+            {ABOUT_HIGHLIGHTS.map((item) => (<li key={item} className="flex items-start gap-3 text-[17px] font-semibold text-[#111827]">
+                <span className="mt-0.5 flex size-6 flex-none items-center justify-center rounded-full bg-[#EDE9F8] text-[#45199a]" aria-hidden="true">
+                  <svg viewBox="0 0 20 20" className="size-3.5" fill="none"><path d="M5 10.5l3 3 7-7" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                </span>
+                {item}
+              </li>))}
+          </ul>
+          <Link href={bookHref} className={`${HERO_BTN} ${HERO_BTN_PRIMARY}`} onClick={openAuth('register')}>
+            <span>Book an Appointment</span>
+          </Link>
         </div>
       </section>
 

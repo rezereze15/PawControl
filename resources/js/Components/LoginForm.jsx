@@ -1,7 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { useState } from 'react';
 import GoogleButton from '@/Components/GoogleButton';
-import { ErrorMessage, SubmitButton, SuccessMessage } from '@/Components/AuthUi';
+import { FloatingNote, SubmitButton, SuccessMessage } from '@/Components/AuthUi';
 import { inputClass, ui } from '@/Components/authStyles';
 
 export default function LoginForm({ username, password, error, success = '', processing = false, onUsernameChange, onPasswordChange, onClearError, onSubmit, onSwitchToRegister, onForgotPassword }) {
@@ -15,10 +15,14 @@ export default function LoginForm({ username, password, error, success = '', pro
         <label htmlFor="username" className={ui.label}>
           Username or email<span className={ui.required} aria-hidden="true">*</span>
         </label>
-        <input id="username" type="text" className={inputClass(invalid)} autoComplete="username" autoCapitalize="none" spellCheck={false} value={username} onChange={(event) => {
+        <div className="relative">
+          {/* Login errors (wrong details, too many tries…) float above the first box. */}
+          {error && <FloatingNote id="login-error">{error}</FloatingNote>}
+          <input id="username" type="text" className={inputClass(invalid)} autoComplete="username" autoCapitalize="none" spellCheck={false} value={username} onChange={(event) => {
             onUsernameChange(event.target.value);
             onClearError();
-        }} placeholder="Enter your username" aria-invalid={invalid} required/>
+        }} placeholder="Enter your username" aria-invalid={invalid} aria-describedby={invalid ? 'login-error' : undefined} required/>
+        </div>
       </div>
 
       <div className={ui.field}>
@@ -41,8 +45,6 @@ export default function LoginForm({ username, password, error, success = '', pro
           </button>
         </div>
       </div>
-
-      {error && <ErrorMessage>{error}</ErrorMessage>}
 
       <SubmitButton processing={processing} busyLabel="Logging in…">Log in</SubmitButton>
 
