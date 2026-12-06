@@ -14,6 +14,7 @@ use App\Models\Pet;
 use App\Models\Role;
 use App\Models\Service;
 use App\Models\User;
+use App\Support\OwnerHome;
 use App\Support\RegistrationRules;
 use App\Support\SalesReport;
 use App\Support\StaffActivity;
@@ -545,6 +546,9 @@ class DashboardController extends Controller
         // Wrapped in fn (): switching the Sales Reports period reloads only salesReport,
         // without rebuilding every pet's records.
         return [
+            // Home: today's picture of the clinic. Not deferred, because the owner lands on Home.
+            // Home's 30-second refresh reloads only this prop.
+            'ownerHome' => fn () => OwnerHome::build(),
             'petRecords' => fn () => $this->ownerPetRecords(),
             // Corrections to completed records waiting for (or already given) the owner's decision.
             'recordAmendments' => fn () => $this->recordAmendments(),

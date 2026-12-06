@@ -83,10 +83,11 @@ final class SalesReport
     /**
      * Start of the period, and the same stretch of the previous period to compare with
      * (Nov 1 – 27 is compared with Oct 1 – 27, not all of October).
+     * Public so the owner's Home (OwnerHome) compares months the same way.
      *
      * @return array{0: CarbonImmutable, 1: CarbonImmutable, 2: CarbonImmutable}
      */
-    private static function range(string $period, CarbonImmutable $now): array
+    public static function range(string $period, CarbonImmutable $now): array
     {
         return match ($period) {
             'week' => [
@@ -107,8 +108,14 @@ final class SalesReport
         };
     }
 
-    /** @return Collection<int, Billing> */
-    private static function paidBills(CarbonImmutable $from, CarbonImmutable $to): Collection
+    /**
+     * Bills marked Paid between two moments, with their lines. Public, like totals(),
+     * percentChange() and unpaid() below: the owner's Home (OwnerHome) uses them too,
+     * so Home and Sales Reports always show the same money.
+     *
+     * @return Collection<int, Billing>
+     */
+    public static function paidBills(CarbonImmutable $from, CarbonImmutable $to): Collection
     {
         return Billing::query()
             ->with('items')
@@ -138,7 +145,7 @@ final class SalesReport
      * @param  Collection<int, Billing>  $bills
      * @return array{revenue: float, bills: int, averageBill: float}
      */
-    private static function totals(Collection $bills): array
+    public static function totals(Collection $bills): array
     {
         $revenue = round((float) $bills->sum(fn (Billing $billing) => self::amountCollected($billing)), 2);
         $count = $bills->count();
@@ -150,7 +157,7 @@ final class SalesReport
         ];
     }
 
-    private static function percentChange(float|int $current, float|int $earlier): ?float
+    public static function percentChange(float|int $current, float|int $earlier): ?float
     {
         return $earlier > 0 ? round(($current - $earlier) / $earlier * 100, 1) : null;
     }
@@ -158,20 +165,23 @@ final class SalesReport
     /**
      * Bills not paid yet, right now (not limited to the period).
      *
-     * @return array{amount: float, bills: int, olderThanWeek: int}
+     * @return array{amount: float, bills: int, olderThanWeek: int, olderThanWeekAmount: float}
      */
-    private static function unpaid(CarbonImmutable $now): array
+    public static function unpaid(CarbonImmutable $now): array
     {
         $bills = Billing::query()
             ->with('items')
             ->where('status', '!=', Billing::STATUS_PAID)
             ->get();
         $cutoff = $now->subDays(self::FOLLOW_UP_DAYS);
+        $old = $bills->filter(fn (Billing $billing) => $billing->issued_at->lt($cutoff));
 
         return [
             'amount' => round((float) $bills->sum(fn (Billing $billing) => self::billTotal($billing)), 2),
             'bills' => $bills->count(),
-            'olderThanWeek' => $bills->filter(fn (Billing $billing) => $billing->issued_at->lt($cutoff))->count(),
+            'olderThanWeek' => $old->count(),
+            // What those older bills still owe (the owner's Home: "Needs your attention").
+            'olderThanWeekAmount' => round((float) $old->sum(fn (Billing $billing) => self::billTotal($billing)), 2),
         ];
     }
 
@@ -300,7 +310,25 @@ final class SalesReport
             }
         }
 
+        return [
+            'mostUsed' => self::ranked($visits, 'visits'),
+            'revenue' => self::serviceRevenue($paid, $names),
+        ];
+    }
+
+    /**
+     * How much each service brought in: the service lines on the paid bills, matched by
+     * name to the Services list, biggest first. Also the owner's Home "Top services".
+     *
+     * @param  Collection<int, Billing>  $paid
+     * @param  array<string, string>|null  $names  lowercaseNames() of the Services list; loaded when null
+     * @return list<array{name: string, amount: float}>
+     */
+    public static function serviceRevenue(Collection $paid, ?array $names = null): array
+    {
+        $names ??= self::lowercaseNames(Service::query()->pluck('name'));
         $revenue = [];
+
         foreach ($paid as $billing) {
             foreach ($billing->items as $item) {
                 $name = $names[mb_strtolower(trim($item->description))] ?? null;
@@ -311,10 +339,7 @@ final class SalesReport
             }
         }
 
-        return [
-            'mostUsed' => self::ranked($visits, 'visits'),
-            'revenue' => self::ranked(array_map(fn (float|int $amount) => round((float) $amount, 2), $revenue), 'amount'),
-        ];
+        return self::ranked(array_map(fn (float|int $amount) => round((float) $amount, 2), $revenue), 'amount');
     }
 
     /**
@@ -378,11 +403,11 @@ final class SalesReport
     }
 
     /**
-     * The most recent payments, whatever the period.
+     * The most recent payments, whatever the period. Also on the owner's Home.
      *
      * @return list<array<string, mixed>>
      */
-    private static function latestPayments(): array
+    public static function latestPayments(): array
     {
         return Billing::query()
             ->with(['items', 'medicalRecord.pet'])
@@ -395,6 +420,7 @@ final class SalesReport
             ->map(function (Billing $billing) {
                 $record = $billing->medicalRecord;
                 $pet = $record?->pet;
+                $paidAt = $billing->paid_at->toImmutable()->setTimezone(self::timezone());
 
                 return [
                     'id' => $billing->id,
@@ -403,7 +429,9 @@ final class SalesReport
                     'breed' => $pet?->breed ?: $pet?->species,
                     'service' => $record?->service_type ?: ($billing->items->first()?->description ?? 'Visit'),
                     'amount' => round(self::amountCollected($billing), 2),
-                    'paidOn' => $billing->paid_at->toImmutable()->setTimezone(self::timezone())->format('M j, Y'),
+                    'paidOn' => $paidAt->format('M j, Y'),
+                    // Clinic clock time, so Home can say "Today, 9:52 AM".
+                    'paidAt' => $paidAt->format('Y-m-d\TH:i:s'),
                 ];
             })
             ->values()

@@ -92,7 +92,7 @@ function SectionLoading({ label }) {
       {label}
     </div>);
 }
-function OwnerDashboard({ username, onLogout, profile, petRecords = [], recordAmendments = [], salesReport = null, staffActivity = {}, flash }) {
+function OwnerDashboard({ username, onLogout, profile, ownerHome = null, petRecords = [], recordAmendments = [], salesReport = null, staffActivity = {}, flash }) {
     const [section, setSection] = useState("home");
     const [sidebarOpen, setSidebarOpen] = useState(true);
     const pendingAmendments = recordAmendments.filter((a) => a.status === "Pending").length;
@@ -148,7 +148,8 @@ function OwnerDashboard({ username, onLogout, profile, petRecords = [], recordAm
     ];
     return (<StaffDashboardLayout username={username} onLogout={onLogout} roleLabel="Owner" dashboardClassName="paw-owner-dashboard" logoSrc={bigpawLogo} logoAlt="BigPaw" avatarSrc={profile?.photoUrl} navItems={navItems} section={section} onSectionChange={setSection} sidebarOpen={sidebarOpen} onToggleSidebar={() => setSidebarOpen((open) => !open)} notifications={ownerNotifications(petRecords, recordAmendments)} notificationKey={`paw-notifications-read:${profile?.id ?? username}`}>
           <FlashToast message={flash?.success}/>
-    {section === "home" && <OwnerHomeSection username={username}/>}
+          {/* Home's numbers come from the server (App\Support\OwnerHome); its links open the other sections. */}
+          {section === "home" && <OwnerHomeSection username={username} home={ownerHome} onNavigate={setSection}/>}
           {section === "records" && <PetMedicalRecords records={petRecords}/>}
           {section === "amendments" && <RecordAmendments amendments={recordAmendments}/>}
           {/* Deferred on the server: they load in the background right after the page appears. */}
@@ -172,7 +173,7 @@ export default function Dashboard({ profileCompletion = null, ...props }) {
       <CompleteProfileModal email={profileCompletion.email} firstName={profileCompletion.first_name} middleName={profileCompletion.middle_name} lastName={profileCompletion.last_name} photoUrl={props.profile?.photoUrl}/>
     </>);
 }
-function RoleDashboard({ role = 'customer', username: authenticatedUsername, owner, profile, pets = [], upcomingAppointments = [], confirmedAppointments = [], vetAppointments = [], clinicToday, patientRecords = [], recordOptions = {}, vetHome = {}, petRecords = [], recordAmendments = [], customerAppointments = [], medicalRecords = [], incomingAppointment = null, upcomingAppointmentCount = 0, adminStats = {}, usersByRole = [], recentUsers = [], lowStockSupplies = [], services = [], supplies = [], supplyOptions = {}, managedUsers = [], roles = [], staffActivity = {}, clerkHome = {}, billings = [], salesReport = null, flash }) {
+function RoleDashboard({ role = 'customer', username: authenticatedUsername, owner, profile, pets = [], upcomingAppointments = [], confirmedAppointments = [], vetAppointments = [], clinicToday, patientRecords = [], recordOptions = {}, vetHome = {}, ownerHome = null, petRecords = [], recordAmendments = [], customerAppointments = [], medicalRecords = [], incomingAppointment = null, upcomingAppointmentCount = 0, adminStats = {}, usersByRole = [], recentUsers = [], lowStockSupplies = [], services = [], supplies = [], supplyOptions = {}, managedUsers = [], roles = [], staffActivity = {}, clerkHome = {}, billings = [], salesReport = null, flash }) {
     const { errors = {} } = usePage().props;
     const profiles = {
         customer: 'Karina',
@@ -190,7 +191,7 @@ function RoleDashboard({ role = 'customer', username: authenticatedUsername, own
     if (role === 'veterinarian')
         return <VeterinarianDashboard username={username} onLogout={logout} profile={profile} confirmedAppointments={confirmedAppointments} vetAppointments={vetAppointments} clinicToday={clinicToday} patientRecords={patientRecords} recordOptions={recordOptions} vetHome={vetHome} flash={flash}/>;
     if (role === 'owner')
-        return <OwnerDashboard username={username} onLogout={logout} profile={profile} petRecords={petRecords} recordAmendments={recordAmendments} salesReport={salesReport} staffActivity={staffActivity} flash={flash}/>;
+        return <OwnerDashboard username={username} onLogout={logout} profile={profile} ownerHome={ownerHome} petRecords={petRecords} recordAmendments={recordAmendments} salesReport={salesReport} staffActivity={staffActivity} flash={flash}/>;
     return <DashboardHome username={username} onLogout={logout} owner={owner} profile={profile} pets={pets} customerAppointments={customerAppointments} medicalRecords={medicalRecords} incomingAppointment={incomingAppointment} upcomingAppointmentCount={upcomingAppointmentCount} flash={flash}/>;
 }
 function DashboardHome({ username, onLogout, owner, profile, pets, customerAppointments, medicalRecords, incomingAppointment, upcomingAppointmentCount, flash }) {
