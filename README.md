@@ -1,66 +1,55 @@
- 🐾 PawControl
-### Smart Clinic Management. Better Pet Care.
+# PawControl
+### Easy Appointments, Healthy Pets, Big Paws.
 
-**PawControl** is a web-based veterinary clinic management and appointment booking system developed for **Big Paws Animal Clinic**. It streamlines daily clinic operations by bringing appointment scheduling, pet medical records, billing, and clinic management into one centralized platform.
+PawControl is a web-based appointment booking and clinic management system developed for Big Paws Animal Clinic. It provides a centralized platform for pet owners and clinic staff to manage appointments, pet medical records, billing, and daily clinic operations.
 
-Designed to make pet care more organized and accessible, PawControl connects pet owners with clinic staff through a convenient digital experience.
+## Features
 
----
-
- Features
-
-🐶 **For Pet Owners**
-- Register and manage pet profiles.
+### Pet Owners
+- Manage pet profiles and information.
 - Book veterinary appointments online.
-- View pet medical records and history.
-- Track appointment history and status.
+- View medical records and appointment history.
 - Receive email notifications and updates.
 
- **For Clinic Staff**
-- Manage and monitor appointments.
-- Maintain pet medical records.
+### Clinic Staff
+- Manage appointment requests and schedules.
+- Create and update pet medical records.
 - Record consultations and visit history.
-- Handle billing, payments, and receipts.
-- Manage appointment schedules efficiently.
+- Process payments and manage receipts.
 
- **For Clinic Owners**
+### Clinic Owner
 - Monitor clinic sales and transactions.
 - View daily clinic activities.
-- Access operational insights through the dashboard.
-- Keep track of clinic operations in one place.
+- Access clinic management dashboards.
 
----
-
- Tech Stack
+## Technology Stack
 
 | Technology | Purpose |
 |---|---|
 | Laravel | Backend framework |
-| React | Frontend interface |
-| Inertia.js | Connects Laravel and React |
+| React | Frontend library |
+| Inertia.js | Application integration |
 | Tailwind CSS | UI styling |
 | Supabase | Database services |
 
+## About the Project
+
+PawControl was developed as an academic capstone project to help Big Paws Animal Clinic organize its operations and improve access to veterinary services.
+
+The system aims to reduce manual processes, keep pet records organized, and make appointment management more convenient for pet owners and clinic staff.
+
+## Development Team
+
+PawControl was developed by **VAALZ Technologies** as an academic capstone project for Big Paws Animal Clinic.
+
+**Developers:**
+- Aaron John Balaba
+- Zion Andrew Siason
+- Vincent Sola
+- Angelus Lean Trias
+
 ---
 
- Project Goal
+**PawControl**
 
-PawControl aims to simplify veterinary clinic operations by reducing manual processes, improving record organization, and providing a more convenient appointment booking experience for pet owners.
-
-By centralizing essential clinic functions, the system helps Big Paws Animal Clinic deliver a more organized and efficient service.
-
----
-
-## 🏥 Developed For
-
-**Big Paws Animal Clinic**
-
-A digital solution designed to support the clinic's daily operations and improve the experience of both pet owners and veterinary staff.
-
----
-
-👨‍💻 Development
-
-Developed as an academic capstone project by the PawControl development team.
-
-**PawControl — Bringing better organization to every paw.** 🐾
+*Easy Appointments, Healthy Pets, Big Paws.*
