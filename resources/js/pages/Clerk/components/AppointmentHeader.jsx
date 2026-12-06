@@ -11,7 +11,7 @@ export default function AppointmentHeader({ search, onSearchChange, subtitle = "
             </div>
             {action}
             {onSearchChange && (<div className="flex items-center gap-3 flex-shrink-0">
-              <SearchField value={search} onChange={onSearchChange} placeholder="Search by pet, owner, type, reference no..." className="pl-4 pr-9 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:border-paw-blue w-72"/>
+              <SearchField value={search} onChange={onSearchChange} placeholder="Search by pet, owner, type, reference no..." className="w-72"/>
             </div>)}
           </div>);
 }

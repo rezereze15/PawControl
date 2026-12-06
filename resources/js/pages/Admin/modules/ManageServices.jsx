@@ -34,7 +34,7 @@ function AdminManageServices({ services = [], supplies = [] }) {
         <div className="flex flex-wrap items-end gap-4">
           <div className="min-w-[200px] flex-1">
             <label className="mb-1 block text-xs font-semibold text-gray-500">Search</label>
-            <SearchField value={search} onChange={setSearch} placeholder="Search by name, description or supply..." className="w-full rounded-lg border border-gray-300 py-2 pl-4 pr-9 text-sm focus:border-[#3b0f8c] focus:outline-none focus:ring-1 focus:ring-[#3b0f8c]"/>
+            <SearchField value={search} onChange={setSearch} placeholder="Search by name, description or supply..." className="w-full"/>
           </div>
           <div>
             <label htmlFor="service-status-filter" className="mb-1 block text-xs font-semibold text-gray-500">Status</label>

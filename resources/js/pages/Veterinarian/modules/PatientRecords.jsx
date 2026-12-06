@@ -139,7 +139,7 @@ export default function PatientRecords({ patients = [], onSelectRecord, selectin
       <div className="rounded-xl bg-white px-6 py-4 shadow-sm">
         <div className="flex flex-wrap items-end gap-4 xl:flex-nowrap">
           <Filter label="Search" className="min-w-[14rem] flex-1">
-            <SearchField value={filters.search} onChange={setFilter("search")} placeholder="Search by pet name or owner name..." className="w-full rounded-lg border border-gray-300 py-2 pl-4 pr-9 text-sm focus:border-paw-blue focus:outline-none"/>
+            <SearchField value={filters.search} onChange={setFilter("search")} placeholder="Search by pet name or owner name..." className="w-full"/>
           </Filter>
           <Filter label="Species">
             <select value={filters.species} onChange={onChange("species")} className={control}>

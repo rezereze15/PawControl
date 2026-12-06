@@ -123,7 +123,11 @@ export default function UserSettings({ profile = {} }) {
               <ReadOnlyField label="Username" value={profile.username}/>
               <ReadOnlyField label="Email Address" value={profile.email}/>
               <ReadOnlyField label="Contact Number" value={profile.phone}/>
-              <ReadOnlyField label="Role" value={ROLE_LABELS[profile.role] ?? profile.role}/>
+              {/* Role is plain text, not a box: it can never be edited here. */}
+              <div className="flex min-w-0 flex-col gap-1">
+                <span className="text-xs font-bold text-[#1a0a3c]">Role</span>
+                <p className="text-sm font-semibold text-gray-700">{ROLE_LABELS[profile.role] ?? profile.role}</p>
+              </div>
               <label className="flex min-w-0 flex-col gap-1 sm:col-span-2">
                 <span className="text-xs font-bold text-[#1a0a3c]">Address</span>
                 <input className={input} value={address.data.address} onChange={(event) => address.setData("address", event.target.value)} maxLength={255} autoComplete="street-address" placeholder="House no., street, barangay, city" required/>

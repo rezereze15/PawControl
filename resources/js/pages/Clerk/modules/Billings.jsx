@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import FilterIcon from '@/Components/FilterIcon';
 import { router, usePoll } from '@inertiajs/react';
 import SearchField from '@/Components/SearchField';
 import Skeleton from '@/Components/Skeleton';
@@ -173,7 +174,7 @@ export function ClerkBillings({ billings = [] }) {
         <div className="flex flex-wrap items-end gap-4">
           <label className="flex min-w-[240px] flex-1 flex-col gap-1.5">
             <span className="text-xs text-gray-500">Search</span>
-            <SearchField value={search} onChange={withReset(setSearch)} placeholder="Search by pet name, owner, services, veterinarian..." className="h-10 w-full rounded-lg border border-gray-300 pl-3 pr-9 text-sm focus:border-paw-blue focus:outline-none"/>
+            <SearchField value={search} onChange={withReset(setSearch)} placeholder="Search by pet name, owner, services, veterinarian..." className="w-full"/>
           </label>
           <SelectField label="Species" value={species} onChange={withReset(setSpecies)}>
             <option value="All">All Species</option>
@@ -187,12 +188,7 @@ export function ClerkBillings({ billings = [] }) {
             {LAST_VISIT_RANGES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
           </SelectField>
           <button type="button" onClick={() => setShowMore((open) => !open)} aria-expanded={showMore} className={`flex h-10 items-center gap-2 rounded-lg border px-4 text-sm transition ${showMore ? 'border-paw-blue bg-paw-blue-soft text-paw-blue' : 'border-gray-300 text-[#1a0a3c] hover:bg-gray-50'}`}>
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-              <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12" strokeLinecap="round"/>
-              <circle cx="16" cy="6" r="2"/>
-              <circle cx="10" cy="12" r="2"/>
-              <circle cx="18" cy="18" r="2"/>
-            </svg>
+            <FilterIcon/>
             Filters
           </button>
           <button type="button" onClick={resetFilters} className="flex h-10 items-center gap-1.5 px-2 text-sm font-medium text-paw-blue transition hover:text-paw-blue-dark">

@@ -135,7 +135,7 @@ export default function RecordAmendments({ amendments = [] }) {
       <div className="flex flex-wrap items-end gap-4 rounded-xl bg-white px-6 py-4 shadow-sm">
         <label className="flex min-w-[16rem] flex-[2] flex-col gap-1 text-xs text-gray-500">
           Search
-          <SearchField value={search} onChange={reset(setSearch)} placeholder="Search by pet, record no., vet, field or reason..." className="w-full rounded-lg border border-gray-300 py-2 pl-4 pr-9 text-sm focus:border-paw-blue focus:outline-none"/>
+          <SearchField value={search} onChange={reset(setSearch)} placeholder="Search by pet, record no., vet, field or reason..." className="w-full"/>
         </label>
         {tab === "history" && (<label className="flex flex-col gap-1 text-xs text-gray-500">
             Decision
