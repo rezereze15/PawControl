@@ -1,6 +1,7 @@
 import FeatureItem from '@/pages/Public/components/FeatureItem';
 import ProcessStep from '@/pages/Public/components/ProcessStep';
 import ServicesMenu from '@/pages/Public/components/ServicesMenu';
+import { SERVICES } from '@/pages/Public/services';
 import { Link, router, usePage } from '@inertiajs/react';
 import { useCallback, useEffect, useState } from 'react';
 import AuthModal, { AUTH_VIEWS } from '@/Components/AuthModal';
@@ -33,6 +34,13 @@ const HERO_BTN_OUTLINE = 'border-[1.5px] border-[rgb(25_4_63/0.18)] bg-white/70 
 const FOOTER_LINK = 'text-[0.875rem] leading-normal text-white/75 no-underline transition-colors duration-200 hover:text-[#f28b37]';
 // Clinic pin on Google Maps (the ° and " in the original link are URL-encoded as %C2%B0 and %22).
 const CLINIC_MAP_URL = "https://www.google.com/maps/place/14%C2%B041'59.3%22N+121%C2%B003'55.8%22E/@14.6998056,121.0648549,19z/data=!3m1!4b1!4m4!3m3!8m2!3d14.6998056!4d121.0655?entry=ttu&g_ep=EgoyMDI2MTIwMi4wIKXMDSoASAFQAw%3D%3D";
+
+// Check-marked highlights in the About Us section.
+const ABOUT_HIGHLIGHTS = [
+    '24/7 emergency response',
+    'ICU, critical care and surgery under one roof',
+    'Online booking, pet records and email reminders',
+];
 
 // Views that can be opened straight from a link (?auth=login|register|forgot).
 const QUERY_VIEWS = ['login', 'register', 'forgot'];
@@ -130,7 +138,7 @@ export default function App({ authModal = null, maskedEmail, resendAvailableIn, 
           </a>
           <ul className="absolute left-1/2 flex -translate-x-1/2 list-none gap-[34px] max-[640px]:hidden">
             <li><a href="#" className={NAV_LINK}>Home</a></li>
-            <li><a href="#" className={NAV_LINK}>About Us</a></li>
+            <li><a href="#about" className={NAV_LINK}>About Us</a></li>
             <ServicesMenu />
             <li><a href="#how-it-works" className={NAV_LINK}>How it works</a></li>
           </ul>
@@ -139,8 +147,9 @@ export default function App({ authModal = null, maskedEmail, resendAvailableIn, 
         <div className={STRIPE_BAR}/>
       </nav>
 
-      {/* Hero + features share one decorated surface (soft wash, glows, paw prints). */}
-      <div className="relative isolate overflow-clip bg-[linear-gradient(180deg,#fbfaff_0%,#fdfcff_55%,#fff_100%)]">
+      {/* Everything from the hero down to Services shares one decorated surface (soft wash,
+          glows, paw prints), fading to light lavender at the bottom. */}
+      <div className="relative isolate overflow-clip bg-[linear-gradient(180deg,#fbfaff_0%,#fdfcff_25%,#f7f5fc_100%)]">
         <PawBackdrop />
 
       {/* HERO */}
@@ -180,10 +189,30 @@ export default function App({ authModal = null, maskedEmail, resendAvailableIn, 
         </div>
       </section>
 
-      </div>
+      {/* ABOUT US: centred like the other sections; the highlights list stays left-aligned inside.
+          scroll-mt: land below the sticky header, like #how-it-works. */}
+      <section id="about" className="relative mx-automax-w-[860px] scroll-mt-[98px] px-[38px] pt-10 pb-20 text-center max-[900px]:scroll-mt-[84px] max-[640px]:px-5 max-[640px]:pb-[54px]">
+        <div>
+          <p className="mb-3.5 text-[26px] font-bold tracking-[0.02em] text-[#45199a]">About Us</p>
+          <h2 className="mb-5 text-[38px] leading-[1.15] font-extrabold text-[#111827] max-[640px]:text-[29px]">Big Paws Animal Clinic</h2>
+          <p className="mb-4 text-[17px] leading-relaxed text-[#333]">Big Paws Animal Clinic is a veterinary clinic in Fairview dedicated to keeping your pets healthy and safe — from in-depth diagnosis to intensive care, surgery and round-the-clock emergencies.</p>
+          <p className="mb-6 text-[17px] leading-relaxed text-[#333]">PawControl is our online booking and records system. Book visits, keep your pets' information in one place and get email reminders, so your time at the clinic is spent on what matters most: your pet.</p>
+          <ul className="mx-auto mb-8 flex w-fit list-none flex-col gap-3 text-left">
+            {ABOUT_HIGHLIGHTS.map((item) => (<li key={item} className="flex items-start gap-3 text-[17px] font-semibold text-[#111827]">
+                <span className="mt-0.5 flex size-6 flex-none items-center justify-center rounded-full bg-[#EDE9F8] text-[#45199a]" aria-hidden="true">
+                  <svg viewBox="0 0 20 20" className="size-3.5" fill="none"><path d="M5 10.5l3 3 7-7" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                </span>
+                {item}
+              </li>))}
+          </ul>
+          <Link href={bookHref} className={`${HERO_BTN} ${HERO_BTN_PRIMARY}`} onClick={openAuth('register')}>
+            <span>Book an Appointment</span>
+          </Link>
+        </div>
+      </section>
 
-      {/* HOW IT WORKS: light lavender band with a faint dot pattern (::before) */}
-      <div className="relative [background-image:radial-gradient(900px_360px_at_50%_0%,rgb(69_25_154/0.07),transparent_70%),linear-gradient(180deg,#fff_0%,#f7f5fc_18%,#f7f5fc_100%)] before:pointer-events-none before:absolute before:inset-0 before:bg-[radial-gradient(rgb(25_4_63/0.12)_1px,transparent_1.2px)] before:bg-size-[24px_24px] before:opacity-35 before:[mask-image:linear-gradient(180deg,transparent_0%,#000_30%,#000_70%,transparent_100%)]">
+      {/* HOW IT WORKS: sits on the shared glow background, plus a faint dot pattern (::before) */}
+      <div className="relative before:pointer-events-none before:absolute before:inset-0 before:bg-[radial-gradient(rgb(25_4_63/0.12)_1px,transparent_1.2px)] before:bg-size-[24px_24px] before:opacity-35 before:[mask-image:linear-gradient(180deg,transparent_0%,#000_30%,#000_70%,transparent_100%)]">
       {/* scroll-mt: land below the sticky header (84px + 6px stripe; 70px + 6px on tablet) */}
       <section className="relative mx-auto max-w-[1600px] scroll-mt-[98px] px-[38px] pt-10 pb-20 text-center max-[900px]:scroll-mt-[84px] max-[640px]:px-5 max-[640px]:pt-9 max-[640px]:pb-[54px]" id="how-it-works">
         <p className="mb-3.5 text-[26px] font-bold tracking-[0.02em] text-[#45199a]">How it Works</p>
@@ -202,6 +231,27 @@ export default function App({ authModal = null, maskedEmail, resendAvailableIn, 
       </section>
       </div>
 
+      {/* SERVICES: on the shared glow background, which is light lavender down here, so the white cards stand out.
+          scroll-mt: land below the sticky header, like #how-it-works. */}
+      <section id="services" className="relative scroll-mt-[98px] px-[38px] pt-4 pb-20 text-center max-[900px]:scroll-mt-[84px] max-[640px]:px-5 max-[640px]:pb-[54px]">
+        <div className="mx-auto max-w-[1200px]">
+          <p className="mb-3.5 text-[26px] font-bold tracking-[0.02em] text-[#45199a]">Services</p>
+          <h2 className="mb-[46px] text-[38px] font-extrabold text-[#111827] max-[640px]:mb-[30px] max-[640px]:text-[29px]">Care for every situation</h2>
+          <ul className="grid list-none grid-cols-3 gap-6 text-left max-[900px]:grid-cols-2 max-[640px]:grid-cols-1 max-[640px]:gap-4">
+            {SERVICES.map((service) => (<li key={service.name} className="group flex flex-col gap-3 rounded-[22px] border border-[rgb(25_4_63/0.06)] bg-white p-7 shadow-[0_1px_2px_rgb(25_4_63/0.05),0_18px_40px_-20px_rgb(25_4_63/0.25)] transition-[box-shadow,border-color,background-color] duration-[250ms] ease-out hover:border-[rgb(25_4_63/0.2)] hover:bg-[#faf7ff] hover:shadow-[0_1px_2px_rgb(25_4_63/0.05),0_18px_40px_-20px_rgb(25_4_63/0.25),0_0_0_2px_rgb(25_4_63/0.08),0_0_36px_2px_rgb(25_4_63/0.15)] max-[640px]:p-6">
+                {/* Icon tiles alternate lavender / gold, like the features card. */}
+                <div className="flex size-14 items-center justify-center rounded-2xl bg-[#EDE9F8] group-even:bg-[#FEF3C7]">
+                  <img src={pawLogo} alt="" className="size-8 object-contain"/>
+                </div>
+                <h3 className="text-[22px] leading-[1.3] font-bold text-[#111827]">{service.name}</h3>
+                <p className="text-[16px] leading-normal text-[#333]">{service.description}</p>
+              </li>))}
+          </ul>
+        </div>
+      </section>
+
+      </div>
+
       {/* FOOTER */}
       <footer className={`mt-auto ${STRIPE_TOP_BORDER} bg-[#19043f] px-8 pt-12 pb-8 text-white`}>
         <div className="mx-auto grid max-w-[1200px] grid-cols-[2fr_1fr_1.5fr_1.5fr] gap-8 max-[900px]:grid-cols-[1fr_1fr] max-[640px]:grid-cols-[1fr]">
@@ -216,7 +266,7 @@ export default function App({ authModal = null, maskedEmail, resendAvailableIn, 
             <h4 className="mb-4 text-[1rem] font-bold">Quick Links</h4>
             <ul className="flex list-none flex-col gap-2">
               <li><a href="#" className={FOOTER_LINK}>Home</a></li>
-              <li><a href="#" className={FOOTER_LINK}>About Us</a></li>
+              <li><a href="#about" className={FOOTER_LINK}>About Us</a></li>
               <li><a href="#" className={FOOTER_LINK}>Services</a></li>
               <li><a href="#how-it-works" className={FOOTER_LINK}>How it Works</a></li>
               <li><a href="#" className={FOOTER_LINK}>Contacts</a></li>
@@ -225,12 +275,7 @@ export default function App({ authModal = null, maskedEmail, resendAvailableIn, 
           <div>
             <h4 className="mb-4 text-[1rem] font-bold">Services</h4>
             <ul className="flex list-none flex-col gap-2">
-              <li><a href="#" className={FOOTER_LINK}>24/7 Emergency response</a></li>
-              <li><a href="#" className={FOOTER_LINK}>Advance Diagnosis</a></li>
-              <li><a href="#" className={FOOTER_LINK}>Critical Care</a></li>
-              <li><a href="#" className={FOOTER_LINK}>ICU</a></li>
-              <li><a href="#" className={FOOTER_LINK}>Blood Transfusion</a></li>
-              <li><a href="#" className={FOOTER_LINK}>Surgery & Intensive Monitoring</a></li>
+              {SERVICES.map((service) => (<li key={service.name}><a href="#services" className={FOOTER_LINK}>{service.name}</a></li>))}
             </ul>
           </div>
           <div>

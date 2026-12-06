@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 
-function PawPrint({ className }) {
-    return (<svg className={className} viewBox="0 0 64 64" fill="currentColor">
+function PawPrint({ className, style }) {
+    return (<svg className={className} style={style} viewBox="0 0 64 64" fill="currentColor">
       <ellipse cx="14" cy="26" rx="6" ry="8" transform="rotate(-20 14 26)"/>
       <ellipse cx="25" cy="14" rx="6" ry="8.5" transform="rotate(-6 25 14)"/>
       <ellipse cx="39" cy="14" rx="6" ry="8.5" transform="rotate(6 39 14)"/>
@@ -10,43 +10,77 @@ function PawPrint({ className }) {
     </svg>);
 }
 
-// Navy prints are very faint; gold ones slightly stronger. Positions tuned for the landing hero
-// and the auth card (prints near the centre are hidden behind the card there).
-const PRINTS = [
-    'top-[9%] left-[3%] w-[72px] -rotate-[18deg] text-[#19043f] opacity-5 max-[640px]:w-11',
-    'top-[46%] left-[41%] w-[46px] rotate-[14deg] text-[#19043f] opacity-4 max-[900px]:hidden',
-    'top-[7%] left-[47%] w-[38px] rotate-[28deg] text-[#f28b37] opacity-12 max-[900px]:hidden',
-    'top-[63%] left-[6%] w-[54px] rotate-[22deg] text-[#f28b37] opacity-10',
-    'top-[4%] right-[4%] w-[60px] -rotate-[24deg] text-[#19043f] opacity-5 max-[640px]:w-11',
-    'right-[9%] bottom-[6%] w-[84px] rotate-[12deg] text-[#19043f] opacity-4 max-[640px]:w-11',
+// Tiny seeded random-number generator (mulberry32): same seed → same "random" numbers
+// every visit, so the prints look scattered but never jump around between reloads.
+function seeded(seed) {
+    return () => {
+        seed = (seed + 0x6d2b79f5) | 0;
+        let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+const PRINT_COUNT = 28;
+
+// Scattered paw prints: one per horizontal band so they spread evenly down the page,
+// mostly near the left/right edges so they stay away from the text. Navy prints are
+// very faint; gold ones slightly stronger (same as the original hero prints).
+const PRINTS = (() => {
+    const random = seeded(1118);
+    return Array.from({ length: PRINT_COUNT }, (_, i) => {
+        const gold = random() < 0.35;
+        const side = random();
+        const left = side < 0.4 ? 2 + random() * 22 : side < 0.8 ? 74 + random() * 22 : 30 + random() * 36;
+        return {
+            top: `${((i + random()) / PRINT_COUNT) * 100}%`,
+            left: `${left}%`,
+            width: 34 + Math.round(random() * 50),
+            rotate: `${Math.round(random() * 60 - 30)}deg`,
+            color: gold ? '#f28b37' : '#19043f',
+            opacity: gold ? 0.1 : 0.05,
+            hideOnPhone: random() < 0.5,
+        };
+    });
+})();
+
+// Slow-drifting glows down the page, violet and gold alternating.
+// The first two are the original hero glows.
+const GLOWS = [
+    { className: '-top-[260px] -left-[220px] size-[760px] bg-[radial-gradient(closest-side,rgb(69_25_154/0.14),rgb(69_25_154/0.05)_55%,transparent)] max-[900px]:size-[520px]', duration: 22000 },
+    { className: 'top-[60px] -right-[180px] size-[900px] bg-[radial-gradient(closest-side,rgb(255_187_80/0.30),rgb(242_139_55/0.10)_50%,transparent)] max-[900px]:-right-[240px] max-[900px]:size-[600px]', duration: 26000 },
+    { className: 'top-[32%] -right-[260px] size-[820px] bg-[radial-gradient(closest-side,rgb(69_25_154/0.12),rgb(69_25_154/0.04)_55%,transparent)] max-[900px]:size-[540px]', duration: 24000 },
+    { className: 'top-[55%] -left-[260px] size-[820px] bg-[radial-gradient(closest-side,rgb(255_187_80/0.24),rgb(242_139_55/0.08)_50%,transparent)] max-[900px]:size-[540px]', duration: 28000 },
+    { className: 'top-[78%] -right-[200px] size-[760px] bg-[radial-gradient(closest-side,rgb(69_25_154/0.12),rgb(69_25_154/0.04)_55%,transparent)] max-[900px]:size-[520px]', duration: 23000 },
 ];
 
 const DRIFT = [{ transform: 'translate3d(0, 0, 0)' }, { transform: 'translate3d(40px, 28px, 0)' }];
 const EASE_IN_OUT = 'cubic-bezier(0.77, 0, 0.175, 1)';
 
 /**
- * Decorative background: violet + gold glows, faded dot grid, scattered paw prints.
+ * Decorative background for the whole landing page: violet + gold glows, a faded dot grid
+ * near the top, and paw prints scattered all the way down.
  * Place inside a `relative` + `overflow-clip` parent, before the content.
  */
 export default function PawBackdrop() {
-    const violet = useRef(null);
-    const gold = useRef(null);
+    const glows = useRef([]);
 
-    // Very slow ambient drift of the two glows (transform only, so it stays on the GPU).
-    // Skipped entirely when the user prefers reduced motion.
+    // Very slow ambient drift of the glows (transform only, so it stays on the GPU).
+    // Neighbouring glows drift in opposite directions. Skipped when the user prefers reduced motion.
     useEffect(() => {
         if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
-        const animations = [
-            violet.current?.animate(DRIFT, { duration: 22000, easing: EASE_IN_OUT, iterations: Infinity, direction: 'alternate' }),
-            gold.current?.animate(DRIFT, { duration: 26000, easing: EASE_IN_OUT, iterations: Infinity, direction: 'alternate-reverse' }),
-        ];
+        const animations = glows.current.map((glow, index) => glow?.animate(DRIFT, {
+            duration: GLOWS[index].duration,
+            easing: EASE_IN_OUT,
+            iterations: Infinity,
+            direction: index % 2 ? 'alternate-reverse' : 'alternate',
+        }));
         return () => animations.forEach((animation) => animation?.cancel());
     }, []);
 
     return (<div className="pointer-events-none absolute inset-0 z-0" aria-hidden="true">
-      <div ref={violet} className="absolute -top-[260px] -left-[220px] size-[760px] rounded-full bg-[radial-gradient(closest-side,rgb(69_25_154/0.14),rgb(69_25_154/0.05)_55%,transparent)] will-change-transform max-[900px]:size-[520px]"/>
-      <div ref={gold} className="absolute top-[4%] -right-[180px] size-[900px] rounded-full bg-[radial-gradient(closest-side,rgb(255_187_80/0.30),rgb(242_139_55/0.10)_50%,transparent)] will-change-transform max-[900px]:top-[30%] max-[900px]:-right-[240px] max-[900px]:size-[600px]"/>
-      <div className="absolute inset-0 bg-[radial-gradient(rgb(25_4_63/0.16)_1.2px,transparent_1.4px)] bg-size-[28px_28px] opacity-55 [mask-image:radial-gradient(ellipse_70%_55%_at_30%_30%,#000_0%,transparent_75%)] max-[640px]:[mask-image:radial-gradient(ellipse_90%_40%_at_50%_20%,#000_0%,transparent_75%)]"/>
-      {PRINTS.map((classes) => <PawPrint key={classes} className={`absolute ${classes}`}/>)}
+      {GLOWS.map((glow, index) => (<div key={glow.className} ref={(element) => { glows.current[index] = element; }} className={`absolute rounded-full will-change-transform ${glow.className}`}/>))}
+      <div className="absolute inset-x-0 top-0 h-[1000px] bg-[radial-gradient(rgb(25_4_63/0.16)_1.2px,transparent_1.4px)] bg-size-[28px_28px] opacity-55 [mask-image:radial-gradient(ellipse_70%_55%_at_30%_30%,#000_0%,transparent_75%)] max-[640px]:[mask-image:radial-gradient(ellipse_90%_40%_at_50%_20%,#000_0%,transparent_75%)]"/>
+      {PRINTS.map((print) => (<PawPrint key={`${print.top}-${print.left}`} className={`absolute ${print.hideOnPhone ? 'max-[640px]:hidden' : ''}`} style={{ top: print.top, left: print.left, width: print.width, rotate: print.rotate, color: print.color, opacity: print.opacity }}/>))}
     </div>);
 }
