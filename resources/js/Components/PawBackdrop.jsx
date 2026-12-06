@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 
 function PawPrint({ className, style }) {
     return (<svg className={className} style={style} viewBox="0 0 64 64" fill="currentColor">
@@ -21,19 +21,17 @@ function seeded(seed) {
     };
 }
 
-const PRINT_COUNT = 28;
-
-// Scattered paw prints: one per horizontal band so they spread evenly down the page,
+// Scattered paw prints: one per horizontal band so they spread evenly down the area,
 // mostly near the left/right edges so they stay away from the text. Navy prints are
 // very faint; gold ones slightly stronger (same as the original hero prints).
-const PRINTS = (() => {
+function makePrints(count) {
     const random = seeded(1118);
-    return Array.from({ length: PRINT_COUNT }, (_, i) => {
+    return Array.from({ length: count }, (_, i) => {
         const gold = random() < 0.35;
         const side = random();
         const left = side < 0.4 ? 2 + random() * 22 : side < 0.8 ? 74 + random() * 22 : 30 + random() * 36;
         return {
-            top: `${((i + random()) / PRINT_COUNT) * 100}%`,
+            top: `${((i + random()) / count) * 100}%`,
             left: `${left}%`,
             width: 34 + Math.round(random() * 50),
             rotate: `${Math.round(random() * 60 - 30)}deg`,
@@ -42,7 +40,7 @@ const PRINTS = (() => {
             hideOnPhone: random() < 0.5,
         };
     });
-})();
+}
 
 // Slow-drifting glows down the page, violet and gold alternating.
 // The first two are the original hero glows.
@@ -58,12 +56,14 @@ const DRIFT = [{ transform: 'translate3d(0, 0, 0)' }, { transform: 'translate3d(
 const EASE_IN_OUT = 'cubic-bezier(0.77, 0, 0.175, 1)';
 
 /**
- * Decorative background for the whole landing page: violet + gold glows, a faded dot grid
- * near the top, and paw prints scattered all the way down.
+ * Decorative background: violet + gold glows, a faded dot grid near the top, and paw prints
+ * scattered all the way down. Used by the landing page.
+ * `printCount`: how many paw prints (use fewer for shorter areas).
  * Place inside a `relative` + `overflow-clip` parent, before the content.
  */
-export default function PawBackdrop() {
+export default function PawBackdrop({ printCount = 28 }) {
     const glows = useRef([]);
+    const prints = useMemo(() => makePrints(printCount), [printCount]);
 
     // Very slow ambient drift of the glows (transform only, so it stays on the GPU).
     // Neighbouring glows drift in opposite directions. Skipped when the user prefers reduced motion.
@@ -81,6 +81,6 @@ export default function PawBackdrop() {
     return (<div className="pointer-events-none absolute inset-0 z-0" aria-hidden="true">
       {GLOWS.map((glow, index) => (<div key={glow.className} ref={(element) => { glows.current[index] = element; }} className={`absolute rounded-full will-change-transform ${glow.className}`}/>))}
       <div className="absolute inset-x-0 top-0 h-[1000px] bg-[radial-gradient(rgb(25_4_63/0.16)_1.2px,transparent_1.4px)] bg-size-[28px_28px] opacity-55 [mask-image:radial-gradient(ellipse_70%_55%_at_30%_30%,#000_0%,transparent_75%)] max-[640px]:[mask-image:radial-gradient(ellipse_90%_40%_at_50%_20%,#000_0%,transparent_75%)]"/>
-      {PRINTS.map((print) => (<PawPrint key={`${print.top}-${print.left}`} className={`absolute ${print.hideOnPhone ? 'max-[640px]:hidden' : ''}`} style={{ top: print.top, left: print.left, width: print.width, rotate: print.rotate, color: print.color, opacity: print.opacity }}/>))}
+      {prints.map((print) => (<PawPrint key={`${print.top}-${print.left}`} className={`absolute ${print.hideOnPhone ? 'max-[640px]:hidden' : ''}`} style={{ top: print.top, left: print.left, width: print.width, rotate: print.rotate, color: print.color, opacity: print.opacity }}/>))}
     </div>);
 }

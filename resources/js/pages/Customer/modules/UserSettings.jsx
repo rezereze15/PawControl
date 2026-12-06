@@ -96,7 +96,7 @@ export default function UserSettings({ profile = {} }) {
 
       <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
         <section className="rounded-2xl bg-white p-6 shadow-sm" aria-labelledby="profile-heading">
-          <h2 id="profile-heading" className="mb-5 flex items-center gap-2 text-lg font-extrabold text-[#4a6cf7]">
+          <h2 id="profile-heading" className="mb-5 flex items-center gap-2 text-lg font-extrabold text-paw-blue">
             <PersonIcon className="h-5 w-5" color="currentColor"/> Profile Information
           </h2>
           <div className="flex flex-col gap-6 md:flex-row">
@@ -138,7 +138,7 @@ export default function UserSettings({ profile = {} }) {
         </section>
 
         <section className="rounded-2xl bg-white p-6 shadow-sm" aria-labelledby="password-heading">
-          <h2 id="password-heading" className="mb-5 flex items-center gap-2 text-lg font-extrabold text-[#4a6cf7]">
+          <h2 id="password-heading" className="mb-5 flex items-center gap-2 text-lg font-extrabold text-paw-blue">
             <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 9V7a5 5 0 0 0-10 0v2H5v13h14V9zm-8 0V7a3 3 0 0 1 6 0v2z"/></svg>
             Change Password
           </h2>

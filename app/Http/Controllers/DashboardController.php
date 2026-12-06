@@ -123,7 +123,7 @@ class DashboardController extends Controller
         $loaded = null;
         $appointments = function () use (&$loaded, $user): Collection {
             return $loaded ??= Appointment::query()
-                ->with('pet')
+                ->with(['pet', 'medicalRecord.billing'])
                 ->where('user_id', $user->getAuthIdentifier())
                 ->orderBy('app_date_time')
                 ->get();
@@ -143,6 +143,9 @@ class DashboardController extends Controller
             'rejectionReason' => $appointment->rejection_reason,
             'proofUrl' => $appointment->proofUrl(),
             'proofIsPdf' => $appointment->proofIsPdf(),
+            // The receipt is emailed when the clerk marks the bill paid (BillingController::markPaid).
+            'receiptEmailed' => (bool) $appointment->medicalRecord?->billing?->isPaid(),
+            'receiptNumber' => $appointment->medicalRecord?->billing?->isPaid() ? $appointment->medicalRecord->billing->receiptNumber() : null,
         ];
 
         $isUpcoming = fn (Appointment $appointment) => $appointment->app_date_time->greaterThanOrEqualTo(Appointment::clinicNow())
