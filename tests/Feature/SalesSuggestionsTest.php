@@ -157,6 +157,23 @@ class SalesSuggestionsTest extends TestCase
         $this->assertNull($this->find(['mix' => ['billed' => 31000.0, 'discounts' => 3000.0]], 'discounts'));
     }
 
+    public function test_the_suggestions_name_today_and_custom_dates(): void
+    {
+        $title = fn (array $dates, string $period = 'custom') => $this->find(
+            ['period' => $period, ...$dates, 'mix' => ['billed' => 31000.0, 'discounts' => 3100.0]],
+            'discounts',
+        )['title'];
+
+        $this->assertSame('Discounts took 10% of what was billed today (₱3,100).', $title([], 'today'));
+        $this->assertSame('Discounts took 10% of what was billed from Nov 2 to Nov 8 (₱3,100).', $title(['from' => '2026-11-02', 'to' => '2026-11-08']));
+        $this->assertSame('Discounts took 10% of what was billed on Nov 3 (₱3,100).', $title(['from' => '2026-11-03', 'to' => '2026-11-03']));
+        // Not this year: with the years.
+        $this->assertSame(
+            'Discounts took 10% of what was billed from Dec 28, 2025 to Jan 3, 2026 (₱3,100).',
+            $title(['from' => '2025-12-28', 'to' => '2026-01-03']),
+        );
+    }
+
     public function test_one_vet_doing_most_of_the_visits(): void
     {
         $vet = fn (int $id, string $name, int $visits) => ['id' => $id, 'name' => $name, 'visits' => $visits, 'revenue' => 0.0, 'averageBill' => 0.0];

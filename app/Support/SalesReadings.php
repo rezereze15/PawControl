@@ -47,7 +47,7 @@ final class SalesReadings
      */
     private static function revenue(array $report): array
     {
-        // Days (months for "This year") up to today: the ones after today have no paid value.
+        // Chart points up to now: the ones still ahead have no paid value.
         $soFar = collect($report['series'])->whereNotNull('paid')->values();
         $total = (float) $soFar->sum('paid');
 
@@ -55,37 +55,41 @@ final class SalesReadings
             return [];
         }
 
-        $unit = $report['period'] === 'year' ? 'month' : 'day';
+        // hour (Today), day, or month (This year, long custom ranges).
+        $unit = $report['unit'];
 
         return array_values(array_filter([
-            self::howOften($soFar, $total, $unit),
+            // Hours with no payment are normal, so Today only names its best hour.
+            $unit === 'hour' ? null : self::howOften($soFar, $total, $unit, $report['ongoing']),
             self::bestOne($soFar, $total, $unit),
             self::periodEnd($report, $total),
         ]));
     }
 
     /**
-     * On how many days money came in, and about how much each of them brought. Today (the
-     * last point) is still going, so it counts only once it has a payment.
+     * On how many days money came in, and about how much each of them brought. While the
+     * range is still going, its last day is too, so that day counts only once it has a payment.
      *
      * @param  Collection<int, array<string, mixed>>  $soFar
      */
-    private static function howOften(Collection $soFar, float $total, string $unit): ?string
+    private static function howOften(Collection $soFar, float $total, string $unit, bool $ongoing): ?string
     {
+        $finished = $ongoing ? $soFar->slice(0, -1) : $soFar;
         $withMoney = $soFar->filter(fn (array $point) => $point['paid'] > 0)->count();
-        $empty = $soFar->slice(0, -1)->filter(fn (array $point) => $point['paid'] <= 0)->count();
+        $empty = $finished->filter(fn (array $point) => $point['paid'] <= 0)->count();
         $counted = $withMoney + $empty;
 
         if ($counted < 2) {
             return null;
         }
 
-        // "on 20 of the 27 days", "during 2 of the 11 months".
+        // "on 20 of the 27 days so far", "during 2 of the 11 months"; "so far" only while it runs.
         [$on, $each] = $unit === 'day' ? ['on', 'on'] : ['during', 'in'];
+        $soFarWords = $ongoing ? ' so far' : '';
         $average = self::peso($total / $withMoney);
 
         if ($empty === 0) {
-            return "Money came in {$on} ".($counted === 2 ? 'both' : "all {$counted}")." {$unit}s so far, about {$average} a {$unit}.";
+            return "Money came in {$on} ".($counted === 2 ? 'both' : "all {$counted}")." {$unit}s{$soFarWords}, about {$average} a {$unit}.";
         }
 
         $why = $unit === 'day'
@@ -93,14 +97,15 @@ final class SalesReadings
             : 'the clinic was not billing in PawControl yet, or bills are not marked as paid yet';
 
         return ($withMoney === 1
-            ? "Money came in {$on} only 1 of the {$counted} {$unit}s so far."
-            : "Money came in {$on} {$withMoney} of the {$counted} {$unit}s so far, about {$average} {$each} each of those {$unit}s.")
+            ? "Money came in {$on} only 1 of the {$counted} {$unit}s{$soFarWords}."
+            : "Money came in {$on} {$withMoney} of the {$counted} {$unit}s{$soFarWords}, about {$average} {$each} each of those {$unit}s.")
             .($empty === 1 ? " The other {$unit} had" : " The other {$empty} {$unit}s had")
             ." no payments: {$why}.";
     }
 
     /**
-     * The highest point of the chart, and its share of the money when one day stands out.
+     * The highest point of the chart ("The best hour was 10 AM – 11 AM", "The best day was
+     * Thu, Nov 5"), and its share of the money when it stands out.
      *
      * @param  Collection<int, array<string, mixed>>  $soFar
      */

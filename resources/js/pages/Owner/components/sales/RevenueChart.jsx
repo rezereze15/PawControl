@@ -28,28 +28,47 @@ function Legend() {
     </div>);
 }
 
-/** "How to read it": one point per day (per month for This year), and the dashed line when it shows. */
-function howToRead(byMonth, hasExpected) {
-    const unit = byMonth ? "month" : "day";
-    return `Each point is one ${unit}'s payments.` + (hasExpected
-        ? ` The solid line is money already received; the dashed line is what past ${byMonth ? "months" : "weeks"} suggest for the ${unit}s still to come.`
-        : " The line stops at today.");
+/** What one chart point covers (report.unit): an hour (Today), a day, or a month. */
+const SUBTITLES = {
+    hour: "Paid bills, counted in the hour they were paid",
+    day: "Paid bills, counted on the day they were paid",
+    month: "Paid bills, counted on the day they were paid, per month",
+};
+const TABLE_HEADINGS = { hour: "Hour", day: "Day", month: "Month" };
+
+/**
+ * "How to read it": what one point is, then the dashed line when it shows, or where the
+ * line stops when the period runs past now.
+ */
+function howToRead(unit, hasExpected, stopsEarly) {
+    const intro = `Each point is one ${unit}'s payments.`;
+    if (hasExpected) {
+        return `${intro} The solid line is money already received; the dashed line is what past ${unit === "month" ? "months" : "weeks"} suggest for the ${unit}s still to come.`;
+    }
+    if (stopsEarly) return `${intro} The line stops at ${unit === "hour" ? "the current hour" : "today"}.`;
+    return intro;
+}
+
+/** About 5 labels along the bottom, whatever the number of points (a month: every 7th day). */
+function tickInterval(points) {
+    return points > 12 ? Math.ceil(points / 5) - 1 : 0;
 }
 
 /**
- * Money received per day (week, month) or per month (year). The solid line stops at
- * today; the dashed line continues with what is expected (SalesForecast::expectedFor).
+ * Money received per hour (Today), per day (week, month, short custom ranges) or per month
+ * (year, long custom ranges). The solid line stops now; for the week, month and year the
+ * dashed line continues with what is expected (SalesForecast::expectedFor).
  */
 export default function RevenueChart({ report }) {
-    const { series, period, totals } = report;
-    const byMonth = period === "year";
+    const { series, unit, totals } = report;
     const hasExpected = series.some((point) => point.paid === null && hasValue(point.expected));
+    const stopsEarly = series.some((point) => point.paid === null);
 
     return (<section className={`${CARD} min-w-0`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-base font-bold text-[#1a0a3c]">Revenue over time</h2>
-          <p className="mt-1 text-xs text-gray-500">Paid bills, counted on the day they were paid{byMonth ? ", per month" : ""}</p>
+          <p className="mt-1 text-xs text-gray-500">{SUBTITLES[unit] ?? SUBTITLES.day}</p>
         </div>
         {totals.revenue > 0 && hasExpected && <Legend/>}
       </div>
@@ -60,7 +79,7 @@ export default function RevenueChart({ report }) {
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={series} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
               <CartesianGrid vertical={false} stroke="#efecf5"/>
-              <XAxis dataKey="short" tick={AXIS_TICK} tickLine={false} axisLine={{ stroke: "#e3ddf2" }} interval={period === "month" ? 6 : 0} minTickGap={8}/>
+              <XAxis dataKey="short" tick={AXIS_TICK} tickLine={false} axisLine={{ stroke: "#e3ddf2" }} interval={tickInterval(series.length)} minTickGap={8}/>
               <YAxis tick={AXIS_TICK} tickLine={false} axisLine={false} tickFormatter={compactPeso} width={56} allowDecimals={false}/>
               <Tooltip content={<RevenueTooltip/>} cursor={{ stroke: "#cfc8e6" }}/>
               <Area type="linear" dataKey="paid" stroke={SERIES} strokeWidth={2} fill={SERIES} fillOpacity={0.1} dot={false} activeDot={{ r: 5, fill: SERIES, stroke: "#ffffff", strokeWidth: 2 }} connectNulls={false} isAnimationActive={false}/>
@@ -69,7 +88,7 @@ export default function RevenueChart({ report }) {
           </ResponsiveContainer>
         </div>)}
 
-      <ChartReading readings={report.readings?.revenue} how={howToRead(byMonth, hasExpected)} className="mt-4"/>
+      <ChartReading readings={report.readings?.revenue} how={howToRead(unit, hasExpected, stopsEarly)} className="mt-4"/>
 
       {totals.revenue > 0 && (<details className="mt-3 text-sm">
           <summary className="cursor-pointer text-xs font-semibold text-paw-blue">Show the numbers as a table</summary>
@@ -77,7 +96,7 @@ export default function RevenueChart({ report }) {
             <table className="w-full text-left text-xs">
               <thead className="sticky top-0 bg-[#f7f5fc] text-gray-500">
                 <tr>
-                  <th className="px-3 py-2 font-semibold">{byMonth ? "Month" : "Day"}</th>
+                  <th className="px-3 py-2 font-semibold">{TABLE_HEADINGS[unit] ?? TABLE_HEADINGS.day}</th>
                   <th className="px-3 py-2 text-right font-semibold">Paid</th>
                   {hasExpected && <th className="px-3 py-2 text-right font-semibold">Expected</th>}
                 </tr>

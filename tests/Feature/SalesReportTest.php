@@ -210,6 +210,134 @@ class SalesReportTest extends TestCase
         );
     }
 
+    public function test_today_is_charted_per_hour_and_compared_with_the_same_weekday_last_week(): void
+    {
+        // Today, Friday Nov 27, until noon. 23:40 UTC on Nov 26 is 7:40 AM today in Manila:
+        // earlier than 9 AM, so the chart starts at 7 AM.
+        $this->bill([['Consultation', 1, 300]], paidAt: '2026-11-26 23:40:00');
+        $this->bill([['Consultation', 1, 500]], paidAt: '2026-11-27 01:30:00');  // 9:30 AM
+        $this->bill([['Consultation', 1, 1000]], paidAt: '2026-11-27 03:15:00'); // 11:15 AM
+        // Last Friday: 10 AM counts; 2 PM is after the time it is now, so it doesn't.
+        $this->bill([['Consultation', 1, 1200]], paidAt: '2026-11-20 02:00:00');
+        $this->bill([['Consultation', 1, 5000]], paidAt: '2026-11-20 06:00:00');
+        // Yesterday is in neither.
+        $this->bill([['Consultation', 1, 9999]], paidAt: '2026-11-26 02:00:00');
+
+        $this->ownerDashboard('?period=today')->assertInertia(fn (Assert $page) => $page
+            ->where('salesReport.period', 'today')
+            ->where('salesReport.unit', 'hour')
+            ->where('salesReport.ongoing', true)
+            ->where('salesReport.from', '2026-11-27')
+            ->where('salesReport.to', '2026-11-27')
+            ->where('salesReport.rangeLabel', 'Nov 27, 2026')
+            ->where('salesReport.compareLabel', 'last Friday')
+            ->where('salesReport.compareNote', 'Today is compared with the same weekday last week: Friday, Nov 20, up to 12:00 PM.')
+            ->where('salesReport.totals.revenue', 1800)
+            ->where('salesReport.change.revenue', 50)
+            // 7 AM to 5 PM.
+            ->has('salesReport.series', 11)
+            ->where('salesReport.series.0.short', '7 AM')
+            ->where('salesReport.series.0.label', '7 AM – 8 AM')
+            ->where('salesReport.series.0.paid', 300)
+            ->where('salesReport.series.0.expected', null)
+            ->where('salesReport.series.2.paid', 500)
+            ->where('salesReport.series.4.paid', 1000)
+            ->where('salesReport.series.5.paid', 0)        // 12 PM, still going
+            ->where('salesReport.series.6.paid', null)     // 1 PM, still ahead
+            ->where('salesReport.readings.revenue', ['The best hour was 11 AM – 12 PM, with ₱1,000.'])
+        );
+    }
+
+    public function test_a_custom_range_is_charted_per_day_and_compared_with_the_days_just_before(): void
+    {
+        $this->bill([['Consultation', 1, 1000]], paidAt: '2026-11-03 02:00:00');
+        // 11:30 PM on Nov 8 in Manila is still in the range; 12:30 AM on Nov 9 is not.
+        $this->bill([['Consultation', 1, 500]], paidAt: '2026-11-08 15:30:00');
+        $this->bill([['Consultation', 1, 9999]], paidAt: '2026-11-08 16:30:00');
+        // The 7 days just before: Oct 26 – Nov 1.
+        $this->bill([['Consultation', 1, 750]], paidAt: '2026-10-30 02:00:00');
+
+        $this->ownerDashboard('?period=custom&from=2026-11-02&to=2026-11-08')->assertInertia(fn (Assert $page) => $page
+            ->where('salesReport.period', 'custom')
+            ->where('salesReport.unit', 'day')
+            ->where('salesReport.ongoing', false)
+            ->where('salesReport.from', '2026-11-02')
+            ->where('salesReport.to', '2026-11-08')
+            ->where('salesReport.rangeLabel', 'Nov 2 – 8, 2026')
+            ->where('salesReport.compareLabel', 'Oct 26 – Nov 1, 2026')
+            ->where('salesReport.compareNote', null)
+            ->where('salesReport.totals.revenue', 1500)
+            ->where('salesReport.change.revenue', 100)
+            ->has('salesReport.series', 7)
+            ->where('salesReport.series.0.label', 'Mon, Nov 2')
+            ->where('salesReport.series.0.short', 'Nov 2')
+            ->where('salesReport.series.1.paid', 1000)
+            ->where('salesReport.series.6.paid', 500)
+            ->where('salesReport.series.6.expected', null)
+            // The range is over, so its last day counts and nothing is "so far".
+            ->where('salesReport.readings.revenue.0', 'Money came in on 2 of the 7 days, about ₱750 on each of those days. '
+                .'The other 5 days had no payments: the clinic was closed, or bills are not marked as paid yet.')
+        );
+
+        // One day, compared with the day before.
+        $this->ownerDashboard('?period=custom&from=2026-11-03&to=2026-11-03')->assertInertia(fn (Assert $page) => $page
+            ->where('salesReport.rangeLabel', 'Nov 3, 2026')
+            ->where('salesReport.compareLabel', 'Nov 2, 2026')
+            ->has('salesReport.series', 1)
+            ->where('salesReport.totals.revenue', 1000)
+        );
+    }
+
+    public function test_a_long_custom_range_is_charted_per_month_and_can_end_today(): void
+    {
+        $this->bill([['Consultation', 1, 999]], paidAt: '2026-06-10 02:00:00');  // before the range
+        $this->bill([['Consultation', 1, 600]], paidAt: '2026-06-20 02:00:00');
+        $this->bill([['Consultation', 1, 400]], paidAt: '2026-11-27 01:00:00');  // today, 9 AM
+
+        // Jun 15 – Nov 27 is 166 days: more than DAYS_BY_DAY, so one point per month.
+        $this->ownerDashboard('?period=custom&from=2026-06-15&to=2026-11-27')->assertInertia(fn (Assert $page) => $page
+            ->where('salesReport.period', 'custom')
+            ->where('salesReport.unit', 'month')
+            ->where('salesReport.ongoing', true)
+            ->where('salesReport.rangeLabel', 'Jun 15 – Nov 27, 2026')
+            // The 166 days just before, up to the same time of day.
+            ->where('salesReport.compareLabel', 'Dec 31, 2025 – Jun 14, 2026')
+            ->where('salesReport.totals.revenue', 1000)
+            ->has('salesReport.series', 6)
+            ->where('salesReport.series.0.label', 'Jun 15 – 30, 2026')
+            ->where('salesReport.series.0.short', 'Jun')
+            ->where('salesReport.series.0.paid', 600)
+            ->where('salesReport.series.1.label', 'July 2026')
+            ->where('salesReport.series.5.label', 'Nov 1 – 27, 2026')
+            ->where('salesReport.series.5.paid', 400)
+        );
+
+        // Exactly 2 years (731 days) is the longest range; over two years the axis shows the year.
+        $this->ownerDashboard('?period=custom&from=2024-11-27&to=2026-11-27')->assertInertia(fn (Assert $page) => $page
+            ->where('salesReport.period', 'custom')
+            ->has('salesReport.series', 25)
+            ->where('salesReport.series.0.short', 'Nov ’24')
+        );
+    }
+
+    public function test_custom_dates_that_cannot_be_used_fall_back_to_this_month(): void
+    {
+        foreach ([
+            '?period=custom',                                    // no dates
+            '?period=custom&from=2026-11-10&to=2026-11-05',      // the start after the end
+            '?period=custom&from=2026-11-10&to=2026-11-28',      // tomorrow
+            '?period=custom&from=2026-02-30&to=2026-03-01',      // not a real date
+            '?period=custom&from=11/01/2026&to=2026-11-05',      // not Y-m-d
+            '?period=custom&from=2024-11-26&to=2026-11-27',      // 732 days: over 2 years
+            '?period=custom&from[]=2026-11-01&to=2026-11-05',    // not text
+        ] as $query) {
+            $this->ownerDashboard($query)->assertInertia(fn (Assert $page) => $page
+                ->where('salesReport.period', 'month')
+                ->where('salesReport.rangeLabel', 'Nov 1 – 27, 2026')
+            );
+        }
+    }
+
     public function test_latest_payments_are_the_five_newest_in_clinic_dates(): void
     {
         foreach (range(1, 5) as $day) {

@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { router } from "@inertiajs/react";
+import CustomDates from "../components/sales/CustomDates";
 import KpiCards from "../components/sales/KpiCards";
 import RevenueChart from "../components/sales/RevenueChart";
 import MoneyMix from "../components/sales/MoneyMix";
@@ -11,7 +12,9 @@ import ForecastsTab from "../components/sales/ForecastsTab";
 import InsightsTab, { InsightsSkeleton } from "../components/sales/InsightsTab";
 import SmartSuggestions from "../components/sales/SmartSuggestions";
 
+/** The quick buttons (SalesReport::PERIODS). The Custom dates button comes after them. */
 const PERIODS = [
+    { id: "today", label: "Today" },
     { id: "week", label: "This week" },
     { id: "month", label: "This month" },
     { id: "year", label: "This year" },
@@ -72,28 +75,44 @@ function OverviewSkeleton() {
     </>);
 }
 
+/** A period button's look: dark when it is the one on screen. */
+const periodButton = (pressed) => `min-h-10 rounded-xl px-4 text-[13px] font-bold transition-colors disabled:cursor-wait ${pressed ? "bg-paw-blue text-white" : "text-[#3d3553] hover:bg-paw-blue-soft"}`;
+
 /**
  * Clinic owner: Sales Reports, built from the real bills (DashboardController →
- * App\Support\SalesReport). Switching the period asks the server for only the new
- * salesReport prop (an Inertia partial reload); the rest of the page stays as it is.
+ * App\Support\SalesReport). Switching the period or the dates asks the server for only
+ * the new salesReport prop (an Inertia partial reload); the rest of the page stays as it is.
  */
 export default function SalesReports({ report }) {
     const [tab, setTab] = useState("overview");
     const [loadingPeriod, setLoadingPeriod] = useState(null);
+    const [customOpen, setCustomOpen] = useState(false);
+    const customId = useId();
 
     if (!report) {
         return <p className="text-sm text-gray-500">The sales report could not be loaded. Refresh the page to try again.</p>;
     }
 
     const shownPeriod = loadingPeriod ?? report.period;
-    const changePeriod = (period) => {
-        if (period === report.period || loadingPeriod) return;
+    // The choice goes into the address (?period=custom&from=…&to=…), so a refresh keeps it.
+    // A quick button sends no dates: undefined leaves the old ones out of the address.
+    const load = (period, from, to) => {
         router.reload({
             only: ["salesReport"],
-            data: { period },
+            data: { period, from, to },
             onStart: () => setLoadingPeriod(period),
             onFinish: () => setLoadingPeriod(null),
         });
+    };
+    const changePeriod = (period) => {
+        if (loadingPeriod) return;
+        setCustomOpen(false);
+        if (period !== report.period) load(period);
+    };
+    const showCustom = (from, to) => {
+        setCustomOpen(false);
+        const same = report.period === "custom" && from === report.from && to === report.to;
+        if (!loadingPeriod && !same) load("custom", from, to);
     };
 
     return (<div className="flex flex-col gap-5">
@@ -101,19 +120,30 @@ export default function SalesReports({ report }) {
         <div className="min-w-0">
           <h1 className="text-3xl font-extrabold text-[#1a0a3c]">Sales Reports</h1>
           <p className="mt-1 text-sm text-gray-500">
-            {report.rangeLabel}
-            {report.change.revenue !== null && ` · compared with ${report.compareLabel}`}
+            {report.period === "today" ? `Today, ${report.rangeLabel}` : report.rangeLabel}
+            {report.change.revenue !== null && !report.compareNote && ` · compared with ${report.compareLabel}`}
           </p>
+          {/* Today: say plainly what the figures are compared with (the same weekday last week). */}
+          {report.compareNote && (<p className="mt-1.5 flex items-start gap-1.5 text-[13px] text-[#3d3553]">
+              <svg className="mt-0.5 size-4 flex-none text-paw-blue" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/>
+              </svg>
+              {report.compareNote}
+            </p>)}
         </div>
         <div role="group" aria-label="Report period" className="flex flex-wrap gap-1 rounded-2xl border border-[#e3ddf2] bg-white p-1">
-          {PERIODS.map((item) => {
-              const pressed = shownPeriod === item.id;
-              return (<button key={item.id} type="button" aria-pressed={pressed} onClick={() => changePeriod(item.id)} disabled={Boolean(loadingPeriod)} className={`min-h-10 rounded-xl px-4 text-[13px] font-bold transition-colors disabled:cursor-wait ${pressed ? "bg-paw-blue text-white" : "text-[#3d3553] hover:bg-paw-blue-soft"}`}>
-                  {item.label}
-                </button>);
-          })}
+          {PERIODS.map((item) => (<button key={item.id} type="button" aria-pressed={shownPeriod === item.id} onClick={() => changePeriod(item.id)} disabled={Boolean(loadingPeriod)} className={periodButton(shownPeriod === item.id)}>
+              {item.label}
+            </button>))}
+          <button type="button" aria-expanded={customOpen} aria-controls={customId} onClick={() => setCustomOpen((open) => !open)} disabled={Boolean(loadingPeriod)} className={periodButton(shownPeriod === "custom")}>
+            Custom dates
+          </button>
         </div>
       </div>
+
+      {customOpen && (<div className="flex justify-end">
+          <CustomDates id={customId} initialFrom={report.from} initialTo={report.to} today={report.today} busy={Boolean(loadingPeriod)} onShow={showCustom} onClose={() => setCustomOpen(false)}/>
+        </div>)}
 
       <div role="group" aria-label="Report sections" className="flex flex-wrap gap-1 border-b border-[#e3ddf2]">
         {TABS.map((item) => {

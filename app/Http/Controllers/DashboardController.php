@@ -542,9 +542,10 @@ class DashboardController extends Controller
     /** @return array<string, mixed> */
     private function ownerProps(Request $request): array
     {
-        $period = in_array($request->query('period'), SalesReport::PERIODS, true)
-            ? $request->query('period')
-            : SalesReport::DEFAULT_PERIOD;
+        // Sales Reports' period (and a custom range's dates) from the address. SalesReport::build
+        // checks them and falls back to This month.
+        $text = fn (string $key) => is_string($request->query($key)) ? $request->query($key) : null;
+        [$period, $from, $to] = [$text('period') ?? SalesReport::DEFAULT_PERIOD, $text('from'), $text('to')];
 
         // Wrapped in fn (): switching the Sales Reports period reloads only salesReport,
         // without rebuilding every pet's records.
@@ -557,7 +558,7 @@ class DashboardController extends Controller
             'recordAmendments' => fn () => $this->recordAmendments(),
             // The heaviest props are deferred: the page shows first, then each of these loads in
             // its own parallel request (the owner lands on Home, which needs neither).
-            'salesReport' => Inertia::defer(fn () => SalesReport::build($period), 'sales'),
+            'salesReport' => Inertia::defer(fn () => SalesReport::build($period, from: $from, to: $to), 'sales'),
             // Who processed payments, handled pets and reviewed bookings (Staff Activity page).
             'staffActivity' => Inertia::defer(fn () => StaffActivity::forOwner(), 'activity'),
         ];

@@ -26,9 +26,18 @@ use Illuminate\Support\Facades\DB;
  */
 final class SalesReport
 {
-    public const PERIODS = ['week', 'month', 'year'];
+    /** The quick buttons. "custom" (CUSTOM) is any range of days the owner picks. */
+    public const PERIODS = ['today', 'week', 'month', 'year'];
 
     public const DEFAULT_PERIOD = 'month';
+
+    public const CUSTOM = 'custom';
+
+    /** The longest custom range, in days (2 years). */
+    public const MAX_CUSTOM_DAYS = 731;
+
+    /** A custom range up to this many days is charted per day; a longer one per month. */
+    public const DAYS_BY_DAY = 92;
 
     /** Unpaid bills older than this many days need a follow-up. */
     public const FOLLOW_UP_DAYS = 7;
@@ -36,22 +45,54 @@ final class SalesReport
     /** How many recent payments the Overview lists. */
     public const LATEST_PAYMENTS = 5;
 
-    /** @return array<string, mixed> */
-    public static function build(string $period, ?CarbonInterface $now = null): array
+    /**
+     * @param  string  $period  one of PERIODS, or CUSTOM with $from and $to
+     * @param  string|null  $from  a custom range's first day (Y-m-d, clinic time)
+     * @param  string|null  $to  its last day; dates that are wrong, reversed, in the future
+     *                           or too far apart fall back to the default period
+     * @return array<string, mixed>
+     */
+    public static function build(string $period, ?CarbonInterface $now = null, ?string $from = null, ?string $to = null): array
     {
-        $period = in_array($period, self::PERIODS, true) ? $period : self::DEFAULT_PERIOD;
         $now = CarbonImmutable::instance($now ?? now())->setTimezone(self::timezone());
-        [$start, $earlierStart, $earlierEnd] = self::range($period, $now);
+        $custom = $period === self::CUSTOM ? self::customDays($from, $to, $now) : null;
 
-        $paid = self::paidBills($start, $now);
+        if ($custom !== null) {
+            $period = self::CUSTOM;
+            [$start, $end, $earlierStart, $earlierEnd] = self::customRange($custom[0], $custom[1], $now);
+        } else {
+            $period = in_array($period, self::PERIODS, true) ? $period : self::DEFAULT_PERIOD;
+            [$start, $earlierStart, $earlierEnd] = self::range($period, $now);
+            $end = $now;
+        }
+
+        $days = (int) round($start->startOfDay()->diffInDays($end->startOfDay())) + 1;
+        $unit = match (true) {
+            $period === 'today' => 'hour',
+            $period === 'year', $period === self::CUSTOM && $days > self::DAYS_BY_DAY => 'month',
+            default => 'day',
+        };
+
+        $paid = self::paidBills($start, $end);
         $totals = self::totals($paid);
         $earlierTotals = self::totals(self::paidBills($earlierStart, $earlierEnd));
 
         $report = [
             'period' => $period,
             'today' => $now->toDateString(),
-            'rangeLabel' => self::rangeLabel($start, $now),
-            'compareLabel' => self::rangeLabel($earlierStart, $earlierEnd),
+            // The dates shown, to fill in the Custom dates picker.
+            'from' => $start->toDateString(),
+            'to' => $end->toDateString(),
+            // Chart points: hour (Today), month (This year, long custom ranges) or day.
+            'unit' => $unit,
+            // True while the range runs up to right now (its last day or hour is still going).
+            'ongoing' => $end->equalTo($now),
+            'rangeLabel' => self::rangeLabel($start, $end),
+            // Today is compared with the same weekday last week ("last Monday"), up to the same time.
+            'compareLabel' => $period === 'today' ? 'last '.$earlierStart->format('l') : self::rangeLabel($earlierStart, $earlierEnd),
+            'compareNote' => $period === 'today'
+                ? 'Today is compared with the same weekday last week: '.$earlierStart->format('l, M j').', up to '.$now->format('g:i A').'.'
+                : null,
             'totals' => $totals,
             // Percent change vs the same stretch of the previous period; null = nothing to compare.
             'change' => [
@@ -60,13 +101,13 @@ final class SalesReport
                 'averageBill' => self::percentChange($totals['averageBill'], $earlierTotals['averageBill']),
             ],
             'unpaid' => self::unpaid($now),
-            'series' => self::series($period, $start, $now, $paid),
+            'series' => self::series($period, $unit, $start, $end, $now, $paid),
             'mix' => self::mix($paid),
             'latestPayments' => self::latestPayments(),
-            'services' => self::services($start, $now, $paid),
-            'supplies' => self::suppliesUsed($start, $now),
+            'services' => self::services($start, $end, $paid),
+            'supplies' => self::suppliesUsed($start, $end),
             'forecast' => SalesForecast::build($now),
-            'insights' => SalesInsights::build($start, $now, $paid),
+            'insights' => SalesInsights::build($start, $end, $paid),
         ];
 
         // Last: these rules read the numbers above, so they need no queries of their own.
@@ -84,7 +125,8 @@ final class SalesReport
 
     /**
      * Start of the period, and the same stretch of the previous period to compare with
-     * (Nov 1 – 27 is compared with Oct 1 – 27, not all of October).
+     * (Nov 1 – 27 is compared with Oct 1 – 27, not all of October; today until 10 AM with
+     * the same weekday last week until 10 AM).
      * Public so the owner's Home (OwnerHome) compares months the same way.
      *
      * @return array{0: CarbonImmutable, 1: CarbonImmutable, 2: CarbonImmutable}
@@ -92,6 +134,11 @@ final class SalesReport
     public static function range(string $period, CarbonImmutable $now): array
     {
         return match ($period) {
+            'today' => [
+                $now->startOfDay(),
+                $now->subWeek()->startOfDay(),
+                $now->subWeek(),
+            ],
             'week' => [
                 $now->startOfWeek(CarbonInterface::MONDAY),
                 $now->startOfWeek(CarbonInterface::MONDAY)->subWeek(),
@@ -108,6 +155,48 @@ final class SalesReport
                 $now->subMonthNoOverflow(),
             ],
         };
+    }
+
+    /**
+     * A custom range's first and last day (midnight, clinic time), or null when the dates
+     * can't be used: not real dates, the first after the last, the last after today, or
+     * more than MAX_CUSTOM_DAYS days.
+     *
+     * @return array{0: CarbonImmutable, 1: CarbonImmutable}|null
+     */
+    private static function customDays(?string $from, ?string $to, CarbonImmutable $now): ?array
+    {
+        [$first, $last] = [self::day($from), self::day($to)];
+
+        if ($first === null || $last === null || $first->gt($last) || $last->gt($now->startOfDay())) {
+            return null;
+        }
+
+        return $first->diffInDays($last) + 1 > self::MAX_CUSTOM_DAYS ? null : [$first, $last];
+    }
+
+    /** "2026-12-01" as midnight in clinic time; null for anything that isn't a real date. */
+    private static function day(?string $value): ?CarbonImmutable
+    {
+        if ($value === null || ! preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $parts) || ! checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) {
+            return null;
+        }
+
+        return CarbonImmutable::create((int) $parts[1], (int) $parts[2], (int) $parts[3], 0, 0, 0, self::timezone());
+    }
+
+    /**
+     * A custom range up to its last moment (right now when it ends today), and the same
+     * number of days just before it to compare with (Dec 1 – 7 with Nov 24 – 30).
+     *
+     * @return array{0: CarbonImmutable, 1: CarbonImmutable, 2: CarbonImmutable, 3: CarbonImmutable}
+     */
+    private static function customRange(CarbonImmutable $first, CarbonImmutable $last, CarbonImmutable $now): array
+    {
+        $days = (int) round($first->diffInDays($last)) + 1;
+        $end = $last->isSameDay($now) ? $now : $last->endOfDay();
+
+        return [$first, $end, $first->subDays($days), $end->subDays($days)];
     }
 
     /**
@@ -188,54 +277,111 @@ final class SalesReport
     }
 
     /**
-     * Revenue per day (week, month) or per month (year). Days or months still ahead
-     * have no value (null), so the chart line stops at today; their "expected" value
-     * (SalesForecast) draws the dashed line instead, when there is enough history.
+     * Revenue per chart point: per hour (Today), per day (week, month, a custom range up to
+     * DAYS_BY_DAY days) or per month (year, longer custom ranges). Points still ahead have
+     * no value (null), so the chart line stops now; for the week, month and year their
+     * "expected" value (SalesForecast) draws the dashed line instead, with enough history.
      *
      * @param  Collection<int, Billing>  $paid
      * @return list<array{key: string, label: string, short: string, paid: float|null, expected: float|null}>
      */
-    private static function series(string $period, CarbonImmutable $start, CarbonImmutable $now, Collection $paid): array
+    private static function series(string $period, string $unit, CarbonImmutable $start, CarbonImmutable $end, CarbonImmutable $now, Collection $paid): array
     {
-        $byYear = $period === 'year';
-        $keyFormat = $byYear ? 'Y-m' : 'Y-m-d';
+        $keyFormat = match ($unit) {
+            'hour' => 'Y-m-d H',
+            'month' => 'Y-m',
+            default => 'Y-m-d',
+        };
+        $paidAt = fn (Billing $billing) => $billing->paid_at->toImmutable()->setTimezone(self::timezone());
         $totals = $paid
-            ->groupBy(fn (Billing $billing) => $billing->paid_at->toImmutable()->setTimezone(self::timezone())->format($keyFormat))
+            ->groupBy(fn (Billing $billing) => $paidAt($billing)->format($keyFormat))
             ->map(fn (Collection $bills) => round((float) $bills->sum(fn (Billing $billing) => self::amountCollected($billing)), 2));
 
-        $steps = match ($period) {
-            'week' => 7,
-            'year' => 12,
-            default => $start->daysInMonth,
-        };
-        $today = $now->format($keyFormat);
-        $expected = SalesForecast::expectedFor($period, $now);
+        $current = $now->format($keyFormat);
+        // Only the quick periods that run on past today get the dashed line.
+        $expected = in_array($period, ['week', 'month', 'year'], true) ? SalesForecast::expectedFor($period, $now) : null;
         $points = [];
 
-        for ($i = 0; $i < $steps; $i++) {
-            $day = $byYear ? $start->addMonthsNoOverflow($i) : $start->addDays($i);
-            $key = $day->format($keyFormat);
+        foreach (self::chartSteps($period, $unit, $start, $end, $paid->map($paidAt)) as $step) {
+            $key = $step->format($keyFormat);
 
             $points[] = [
                 'key' => $key,
-                'label' => $byYear ? $day->format('F Y') : $day->format('D, M j'),
-                'short' => match ($period) {
-                    'week' => $day->format('D'),
-                    'year' => $day->format('M'),
-                    default => $day->format('M j'),
+                'label' => self::pointLabel($period, $unit, $step, $start, $end),
+                'short' => match (true) {
+                    $unit === 'hour' => $step->format('g A'),
+                    $period === 'week' => $step->format('D'),
+                    $period === 'year' => $step->format('M'),
+                    // A custom range over two years: "Dec ’25", "Jan ’26".
+                    $unit === 'month' => $start->year === $end->year ? $step->format('M') : $step->format('M').' ’'.$step->format('y'),
+                    default => $step->format('M j'),
                 },
-                'paid' => $key > $today ? null : ($totals[$key] ?? 0.0),
+                'paid' => $key > $current ? null : ($totals[$key] ?? 0.0),
                 // Dashed line: starts at today's point (so it joins the solid line), then the
                 // forecast for each day or month ahead. Null everywhere with too little history.
                 'expected' => match (true) {
-                    $expected === null, $key < $today => null,
-                    $key === $today => $totals[$key] ?? 0.0,
-                    default => $expected($day),
+                    $expected === null, $key < $current => null,
+                    $key === $current => $totals[$key] ?? 0.0,
+                    default => $expected($step),
                 },
             ];
         }
 
         return $points;
+    }
+
+    /**
+     * Where each chart point starts. Today: each hour of the booking day (9 AM – 5 PM, wider
+     * when a payment came in outside it); week: Monday to Sunday; month: each of its days;
+     * year: January to December; custom: each day, or each month, of the range.
+     *
+     * @param  Collection<int, CarbonImmutable>  $paidTimes
+     * @return list<CarbonImmutable>
+     */
+    private static function chartSteps(string $period, string $unit, CarbonImmutable $start, CarbonImmutable $end, Collection $paidTimes): array
+    {
+        if ($unit === 'hour') {
+            $first = min(SalesInsights::FIRST_HOUR, $paidTimes->min(fn (CarbonImmutable $at) => $at->hour) ?? SalesInsights::FIRST_HOUR);
+            $last = max(SalesInsights::LAST_HOUR, $paidTimes->max(fn (CarbonImmutable $at) => $at->hour) ?? SalesInsights::LAST_HOUR);
+
+            return array_map(fn (int $hour) => $start->setTime($hour, 0), range($first, $last));
+        }
+
+        $last = match ($period) {
+            'week' => $start->addDays(6),
+            'month' => $start->endOfMonth(),
+            'year' => $start->endOfYear(),
+            default => $end,
+        };
+        $byMonth = $unit === 'month';
+        $steps = [];
+
+        for ($step = $byMonth ? $start->startOfMonth() : $start->startOfDay(); $step->lte($last); $step = $byMonth ? $step->addMonthNoOverflow() : $step->addDay()) {
+            $steps[] = $step;
+        }
+
+        return $steps;
+    }
+
+    /**
+     * A chart point's full name, for the tooltip and the table: "10 AM – 11 AM", "Mon, Dec 7",
+     * "November 2026", or "Sep 15 – 30, 2026" for a month a custom range only partly covers.
+     */
+    private static function pointLabel(string $period, string $unit, CarbonImmutable $step, CarbonImmutable $start, CarbonImmutable $end): string
+    {
+        if ($unit === 'hour') {
+            return $step->format('g A').' – '.$step->addHour()->format('g A');
+        }
+
+        if ($unit === 'day') {
+            return $step->format('D, M j');
+        }
+
+        $first = $step->max($start);
+        $last = $step->endOfMonth()->min($end);
+        $whole = $period !== self::CUSTOM || ($first->isSameDay($step) && $last->isSameDay($step->endOfMonth()));
+
+        return $whole ? $step->format('F Y') : self::rangeLabel($first, $last);
     }
 
     /**

@@ -128,6 +128,37 @@ class SalesReadingsTest extends TestCase
         ], $this->revenue([0, 900]));
     }
 
+    public function test_a_range_that_is_over_counts_its_last_day_and_drops_so_far(): void
+    {
+        // While it runs, the last day (today) with nothing yet isn't counted…
+        $this->assertSame(
+            'Money came in on both days so far, about ₱400 a day.',
+            $this->readings(['series' => $this->chart([500, 300, 0])])['revenue'][0],
+        );
+
+        // …but once the range is over (custom dates in the past), it is.
+        $this->assertSame(
+            'Money came in on 2 of the 3 days, about ₱400 on each of those days. '
+                .'The other day had no payments: the clinic was closed, or bills are not marked as paid yet.',
+            $this->readings(['series' => $this->chart([500, 300, 0]), 'ongoing' => false])['revenue'][0],
+        );
+    }
+
+    public function test_today_names_its_best_hour_only(): void
+    {
+        $hour = fn (string $label, ?float $paid) => ['key' => $label, 'label' => $label, 'short' => $label, 'paid' => $paid, 'expected' => null];
+        $hours = [
+            $hour('9 AM – 10 AM', 0.0),
+            $hour('10 AM – 11 AM', 2400.0),
+            $hour('11 AM – 12 PM', 900.0),
+            $hour('12 PM – 1 PM', 0.0),
+            $hour('1 PM – 2 PM', null),
+        ];
+
+        // No "money came in during 2 of the 4 hours": quiet hours are normal.
+        $this->assertSame(['The best hour was 10 AM – 11 AM, with ₱2,400.'], $this->readings(['series' => $hours], 'today')['revenue']);
+    }
+
     public function test_one_day_that_brings_in_a_big_share(): void
     {
         $this->assertSame(

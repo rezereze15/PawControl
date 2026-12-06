@@ -380,10 +380,24 @@ final class SalesSuggestions
         return ['id' => $id, 'kind' => $kind, 'title' => $title, 'detail' => $detail, 'basis' => $basis];
     }
 
-    /** @param  array<string, mixed>  $report */
+    /**
+     * The chosen dates in words: "today", "this week", "from Dec 1 to Dec 7", "on Dec 1"
+     * (with the years when the dates aren't in this year).
+     *
+     * @param  array<string, mixed>  $report
+     */
     private static function periodWords(array $report): string
     {
+        if ($report['period'] === SalesReport::CUSTOM) {
+            [$from, $to] = [CarbonImmutable::parse($report['from']), CarbonImmutable::parse($report['to'])];
+            $thisYear = CarbonImmutable::parse($report['today'])->year;
+            $format = $from->year === $thisYear && $to->year === $thisYear ? 'M j' : 'M j, Y';
+
+            return $from->isSameDay($to) ? 'on '.$from->format($format) : 'from '.$from->format($format).' to '.$to->format($format);
+        }
+
         return match ($report['period']) {
+            'today' => 'today',
             'week' => 'this week',
             'year' => 'this year',
             default => 'this month',
