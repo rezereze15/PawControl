@@ -35,6 +35,7 @@ class ProfileCompletionTest extends TestCase
             'username' => 'janedoe',
             'phone' => '09171234567',
             'address' => '123 Main St',
+            'terms' => true,
         ], $overrides);
     }
 
@@ -108,12 +109,28 @@ class ProfileCompletionTest extends TestCase
         $this->assertSame('09171234567', $user->phone);
         $this->assertSame('123 Main St', $user->address);
         $this->assertSame('jane@gmail.com', $user->email); // email is never editable here
+        $this->assertNotNull($user->terms_accepted_at);
+        $this->assertSame(config('app.terms_version'), $user->terms_version);
 
         $this->actingAs($user)
             ->get(route('dashboard.role', ['role' => 'customer']))
             ->assertInertia(fn ($page) => $page->missing('profileCompletion')->has('pets'));
 
         $this->actingAs($user)->getJson(route('appointments.availability'))->assertStatus(422); // reaches the controller now
+    }
+
+    public function test_saving_is_rejected_when_terms_are_not_accepted(): void
+    {
+        $user = $this->googleSignup();
+
+        $this->actingAs($user)
+            ->from(route('dashboard'))
+            ->post(route('profile.complete'), $this->validForm(['terms' => false]))
+            ->assertSessionHasErrors(['terms' => 'You must accept the Terms and Conditions and Privacy Policy to sign up.']);
+
+        $user->refresh();
+        $this->assertTrue($user->needs_profile_completion);
+        $this->assertNull($user->terms_accepted_at);
     }
 
     public function test_complete_users_never_see_the_modal_and_cannot_reuse_the_endpoint(): void

@@ -1,6 +1,5 @@
 import FeatureItem from '@/pages/Public/components/FeatureItem';
 import ProcessStep from '@/pages/Public/components/ProcessStep';
-import SocialIcon from '@/pages/Public/components/SocialIcon';
 import ServicesMenu from '@/pages/Public/components/ServicesMenu';
 import { Link, router, usePage } from '@inertiajs/react';
 import { useCallback, useEffect, useState } from 'react';
@@ -32,6 +31,8 @@ const HERO_BTN_PRIMARY = 'border-0 bg-[#19043f] text-white shadow-[0_10px_24px_-
 const HERO_BTN_OUTLINE = 'border-[1.5px] border-[rgb(25_4_63/0.18)] bg-white/70 text-[#19043f] shadow-[0_1px_2px_rgb(25_4_63/0.06)] backdrop-blur-[6px] hover:border-[rgb(25_4_63/0.35)] hover:bg-white';
 
 const FOOTER_LINK = 'text-[0.875rem] leading-normal text-white/75 no-underline transition-colors duration-200 hover:text-[#f28b37]';
+// Clinic pin on Google Maps (the ° and " in the original link are URL-encoded as %C2%B0 and %22).
+const CLINIC_MAP_URL = "https://www.google.com/maps/place/14%C2%B041'59.3%22N+121%C2%B003'55.8%22E/@14.6998056,121.0648549,19z/data=!3m1!4b1!4m4!3m3!8m2!3d14.6998056!4d121.0655?entry=ttu&g_ep=EgoyMDI2MTIwMi4wIKXMDSoASAFQAw%3D%3D";
 
 // Views that can be opened straight from a link (?auth=login|register|forgot).
 const QUERY_VIEWS = ['login', 'register', 'forgot'];
@@ -234,13 +235,34 @@ export default function App({ authModal = null, maskedEmail, resendAvailableIn, 
           </div>
           <div>
             <h4 className="mb-4 text-[1rem] font-bold">Stay Connected</h4>
-            <p className="mb-4 block text-[0.875rem] leading-normal text-white/75">Follow us for updates and pet care</p>
-            <div className="flex gap-3">
-              <a href="#" aria-label="Facebook" className="flex overflow-hidden rounded-full transition-opacity duration-200 hover:opacity-85"><SocialIcon type="fb"/></a>
-              <a href="#" aria-label="Instagram" className="flex overflow-hidden rounded-full transition-opacity duration-200 hover:opacity-85"><SocialIcon type="ig"/></a>
-              <a href="#" aria-label="X" className="flex overflow-hidden rounded-full transition-opacity duration-200 hover:opacity-85"><SocialIcon type="x"/></a>
-              <a href="#" aria-label="Email" className="flex overflow-hidden rounded-full transition-opacity duration-200 hover:opacity-85"><SocialIcon type="email"/></a>
-            </div>
+            {/* Contact links: small icon on the left, text on the right. */}
+            <ul className="flex list-none flex-col gap-3">
+              <li>
+                <a href="https://www.facebook.com/bigpaws.animalclinic" target="_blank" rel="noopener noreferrer" className={`flex items-start gap-2 ${FOOTER_LINK}`}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true" className="mt-0.5 size-4 flex-none" fill="currentColor">
+                    <path d="M22 12a10 10 0 1 0-11.56 9.88v-6.99H7.9V12h2.54V9.8c0-2.5 1.49-3.89 3.78-3.89 1.09 0 2.24.2 2.24.2v2.46h-1.26c-1.24 0-1.63.77-1.63 1.56V12h2.78l-.44 2.89h-2.34v6.99A10 10 0 0 0 22 12z"/>
+                  </svg>
+                  <span className="min-w-0 [overflow-wrap:anywhere]">Big Paws Animal Clinic<span className="sr-only"> on Facebook (opens in a new tab)</span></span>
+                </a>
+              </li>
+              <li>
+                <a href="mailto:bigpawsanimalclinic@gmail.com" className={`flex items-start gap-2 ${FOOTER_LINK}`}>
+                  <svg viewBox="0 0 20 20" aria-hidden="true" className="mt-0.5 size-4 flex-none" fill="currentColor">
+                    <path d="M3 4a2 2 0 00-2 2v1.161l8.441 4.221a1.25 1.25 0 001.118 0L19 7.162V6a2 2 0 00-2-2H3z"/>
+                    <path d="M19 8.839l-7.77 3.885a2.75 2.75 0 01-2.46 0L1 8.839V14a2 2 0 002 2h14a2 2 0 002-2V8.839z"/>
+                  </svg>
+                  <span className="min-w-0 [overflow-wrap:anywhere]">bigpawsanimalclinic@gmail.com</span>
+                </a>
+              </li>
+              <li>
+                <a href={CLINIC_MAP_URL} target="_blank" rel="noopener noreferrer" className={`flex items-start gap-2 ${FOOTER_LINK}`}>
+                  <svg viewBox="0 0 20 20" aria-hidden="true" className="mt-0.5 size-4 flex-none" fill="currentColor">
+                    <path fillRule="evenodd" d="M9.69 18.933l.003.001C9.89 19.02 10 19 10 19s.11.02.308-.066l.002-.001.006-.003.018-.008a5.741 5.741 0 00.281-.14c.186-.096.446-.24.757-.433.62-.384 1.445-.966 2.274-1.765C15.302 14.988 17 12.493 17 9A7 7 0 103 9c0 3.492 1.698 5.988 3.355 7.584a13.731 13.731 0 002.273 1.765 11.842 11.842 0 00.976.544l.062.029.018.008.006.003zM10 11.25a2.25 2.25 0 100-4.5 2.25 2.25 0 000 4.5z" clipRule="evenodd"/>
+                  </svg>
+                  <span className="min-w-0 [overflow-wrap:anywhere]">MDY Commercial Centre, 47 Dahlia Ave., Fairview, Philippines, 1118<span className="sr-only"> (opens Google Maps in a new tab)</span></span>
+                </a>
+              </li>
+            </ul>
           </div>
         </div>
       </footer>

@@ -54,6 +54,27 @@ final class RegistrationRules
         ];
     }
 
+    /**
+     * The "I agree to the Terms and Conditions and Privacy Policy" checkbox.
+     * `accepted` only passes for true / 1 / "yes" / "on"; missing or false fails.
+     *
+     * @return array<string, array<int, mixed>>
+     */
+    public static function terms(): array
+    {
+        return [
+            'terms' => ['accepted'],
+        ];
+    }
+
+    /** @return array<string, string> */
+    public static function messages(): array
+    {
+        return [
+            'terms.accepted' => 'You must accept the Terms and Conditions and Privacy Policy to sign up.',
+        ];
+    }
+
     /** Joins first / middle / last into the single `name` column. */
     public static function fullName(array $validated): string
     {

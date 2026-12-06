@@ -53,7 +53,8 @@ class AuthController extends Controller
             ...RegistrationRules::contact(),
             ...RegistrationRules::email(),
             ...RegistrationRules::password(),
-        ]);
+            ...RegistrationRules::terms(),
+        ], RegistrationRules::messages());
 
         $name = RegistrationRules::fullName($validated);
 
@@ -87,6 +88,8 @@ class AuthController extends Controller
             'code_expires_at' => now()->addMinutes(PendingRegistration::CODE_TTL_MINUTES),
             'attempts' => 0,
             'last_sent_at' => now(),
+            'terms_accepted_at' => now(),
+            'terms_version' => config('app.terms_version'),
         ]);
 
         $request->session()->put(PendingRegistration::SESSION_KEY, $pending->id);
@@ -179,7 +182,12 @@ class AuthController extends Controller
                 'role' => 'customer',
                 'status' => 'Active',
             ]);
-            $user->forceFill(['email_verified_at' => now()])->save();
+            $user->forceFill([
+                'email_verified_at' => now(),
+                // Proof of agreement, recorded when the sign-up form was submitted.
+                'terms_accepted_at' => $pending->terms_accepted_at,
+                'terms_version' => $pending->terms_version,
+            ])->save();
 
             $pending->delete();
 

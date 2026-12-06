@@ -73,6 +73,12 @@ return [
     'clinic_timezone' => env('CLINIC_TIMEZONE', 'Asia/Manila'),
 
     /*
+     * Version of the Terms and Conditions / Privacy Policy users agree to.
+     * Bump this (e.g. to '1.1') whenever you change resources/js/Components/legal/LegalText.jsx.
+     */
+    'terms_version' => '1.0',
+
+    /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration
     |--------------------------------------------------------------------------
