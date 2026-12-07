@@ -25,7 +25,7 @@ function PetDetailsModal({ pet, onClose }) {
             forceFormData: true,
             preserveScroll: true,
             // The photo shows on pets, appointments and records; nothing else needs reloading.
-            only: ["pets", "customerAppointments", "incomingAppointment", "medicalRecords", "flash"],
+            only: ["pets", "customerAppointments", "incomingAppointment", "medicalRecords", "paymentHistory", "flash"],
             onSuccess: onClose,
         });
     }

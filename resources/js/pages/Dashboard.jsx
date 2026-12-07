@@ -19,12 +19,13 @@ import StaffDashboardLayout from '../Layouts/StaffDashboardLayout';
 import CustomerHomeSection from './Customer/components/CustomerHomeSection';
 import CustomerAppointments from './Customer/modules/Appointments';
 import CustomerPetMedicalRecords from './Customer/modules/PetMedicalRecords';
+import CustomerPaymentHistory from './Customer/modules/PaymentHistory';
 import OwnerHomeSection from './Owner/components/OwnerHomeSection';
 import AiChat from './Owner/components/AiChat';
 import FaqChat from './Customer/components/FaqChat';
 import bigpawLogo from '../imports/Bigpaw_logoname-removebg-preview.png';
 import '../../css/Dashboard.css';
-function CustomerDashboard({ username, onLogout, owner, profile, pets, customerAppointments = [], medicalRecords = [], incomingAppointment, upcomingAppointmentCount, flash }) {
+function CustomerDashboard({ username, onLogout, owner, profile, pets, customerAppointments = [], medicalRecords = [], incomingAppointment, upcomingAppointmentCount, paymentHistory = [], flash }) {
     const [section, setSection] = useState("home");
     const userId = usePage().props.auth?.user?.id;
     // Reopen the booking wizard if this tab was in the middle of a booking before a reload.
@@ -72,6 +73,14 @@ function CustomerDashboard({ username, onLogout, owner, profile, pets, customerA
         </svg>),
         },
         {
+            id: "payments",
+            label: "Payment History",
+            icon: (<svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <rect x="2" y="5" width="20" height="14" rx="2"/>
+          <path d="M2 10h20M6 15h4" strokeLinecap="round"/>
+        </svg>),
+        },
+        {
             id: "settings",
             label: "User Settings",
             icon: <PersonIcon className="w-5 h-5" color="currentColor"/>,
@@ -83,6 +92,7 @@ function CustomerDashboard({ username, onLogout, owner, profile, pets, customerA
               {section === "home" && (<CustomerHomeSection username={username} pets={pets} incomingAppointment={incomingAppointment} upcomingAppointmentCount={upcomingAppointmentCount} appointmentHistoryCount={customerAppointments.length} onBookAppointment={() => setBooking(true)} onViewRecords={() => setSection("records")} onViewAppointments={() => setSection("appointments")}/>)}
               {section === "records" && <CustomerPetMedicalRecords records={medicalRecords} onBookAppointment={() => setBooking(true)}/>}
               {section === "appointments" && <CustomerAppointments appointments={customerAppointments} onBookAppointment={() => setBooking(true)}/>}
+              {section === "payments" && <CustomerPaymentHistory payments={paymentHistory}/>}
               {section === "settings" && <UserSettings profile={profile}/>}
             </>)}
         {/* FAQ chat: common questions about the clinic and booking, on every Customer page. */}
@@ -179,7 +189,7 @@ export default function Dashboard({ profileCompletion = null, ...props }) {
       <CompleteProfileModal email={profileCompletion.email} firstName={profileCompletion.first_name} middleName={profileCompletion.middle_name} lastName={profileCompletion.last_name} photoUrl={props.profile?.photoUrl}/>
     </>);
 }
-function RoleDashboard({ role = 'customer', username: authenticatedUsername, owner, profile, pets = [], upcomingAppointments = [], confirmedAppointments = [], vetAppointments = [], clinicToday, patientRecords = [], recordOptions = {}, vetHome = {}, ownerHome = null, petRecords = [], recordAmendments = [], customerAppointments = [], medicalRecords = [], incomingAppointment = null, upcomingAppointmentCount = 0, adminStats = {}, usersByRole = [], recentUsers = [], lowStockSupplies = [], services = [], supplies = [], supplyOptions = {}, managedUsers = [], roles = [], staffActivity = {}, clerkHome = {}, billings = [], salesReport = null, flash }) {
+function RoleDashboard({ role = 'customer', username: authenticatedUsername, owner, profile, pets = [], upcomingAppointments = [], confirmedAppointments = [], vetAppointments = [], clinicToday, patientRecords = [], recordOptions = {}, vetHome = {}, ownerHome = null, petRecords = [], recordAmendments = [], customerAppointments = [], medicalRecords = [], incomingAppointment = null, upcomingAppointmentCount = 0, paymentHistory = [], adminStats = {}, usersByRole = [], recentUsers = [], lowStockSupplies = [], services = [], supplies = [], supplyOptions = {}, managedUsers = [], roles = [], staffActivity = {}, clerkHome = {}, billings = [], salesReport = null, flash }) {
     const { errors = {} } = usePage().props;
     const profiles = {
         customer: 'Karina',
@@ -198,8 +208,8 @@ function RoleDashboard({ role = 'customer', username: authenticatedUsername, own
         return <VeterinarianDashboard username={username} onLogout={logout} profile={profile} confirmedAppointments={confirmedAppointments} vetAppointments={vetAppointments} clinicToday={clinicToday} patientRecords={patientRecords} recordOptions={recordOptions} vetHome={vetHome} flash={flash}/>;
     if (role === 'owner')
         return <OwnerDashboard username={username} onLogout={logout} profile={profile} ownerHome={ownerHome} petRecords={petRecords} recordAmendments={recordAmendments} salesReport={salesReport} staffActivity={staffActivity} flash={flash}/>;
-    return <DashboardHome username={username} onLogout={logout} owner={owner} profile={profile} pets={pets} customerAppointments={customerAppointments} medicalRecords={medicalRecords} incomingAppointment={incomingAppointment} upcomingAppointmentCount={upcomingAppointmentCount} flash={flash}/>;
+    return <DashboardHome username={username} onLogout={logout} owner={owner} profile={profile} pets={pets} customerAppointments={customerAppointments} medicalRecords={medicalRecords} incomingAppointment={incomingAppointment} upcomingAppointmentCount={upcomingAppointmentCount} paymentHistory={paymentHistory} flash={flash}/>;
 }
-function DashboardHome({ username, onLogout, owner, profile, pets, customerAppointments, medicalRecords, incomingAppointment, upcomingAppointmentCount, flash }) {
-    return <CustomerDashboard username={username} onLogout={onLogout} owner={owner} profile={profile} pets={pets} customerAppointments={customerAppointments} medicalRecords={medicalRecords} incomingAppointment={incomingAppointment} upcomingAppointmentCount={upcomingAppointmentCount} flash={flash}/>;
+function DashboardHome({ username, onLogout, owner, profile, pets, customerAppointments, medicalRecords, incomingAppointment, upcomingAppointmentCount, paymentHistory, flash }) {
+    return <CustomerDashboard username={username} onLogout={onLogout} owner={owner} profile={profile} pets={pets} customerAppointments={customerAppointments} medicalRecords={medicalRecords} incomingAppointment={incomingAppointment} upcomingAppointmentCount={upcomingAppointmentCount} paymentHistory={paymentHistory} flash={flash}/>;
 }

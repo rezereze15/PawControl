@@ -164,7 +164,7 @@ function AppointmentWizard({ owner, pets, onBack, onSuccess }) {
         form.post("/appointments", {
             forceFormData: true,
             // Only the appointment lists changed: skip reloading the rest of the dashboard.
-            only: ["customerAppointments", "incomingAppointment", "upcomingAppointmentCount", "flash"],
+            only: ["customerAppointments", "incomingAppointment", "upcomingAppointmentCount", "paymentHistory", "flash"],
             onSuccess,
             onError: (errors) => {
                 if (errors.ar_first_name || errors.ar_last_name || errors.pet_id) goTo(0);

@@ -15,6 +15,7 @@ use App\Models\Role;
 use App\Models\Service;
 use App\Models\User;
 use App\Support\OwnerHome;
+use App\Support\PaymentHistory;
 use App\Support\RegistrationRules;
 use App\Support\SalesReport;
 use App\Support\StaffActivity;
@@ -172,6 +173,8 @@ class DashboardController extends Controller
                 return $incoming ? $toArray($incoming) : null;
             },
             'upcomingAppointmentCount' => fn () => $appointments()->filter($isUpcoming)->count(),
+            // Payment History tab: down payments and clinic bills for pets this user owns.
+            'paymentHistory' => fn () => PaymentHistory::forOwner($user),
             'pets' => fn () => $user->pets()
                 ->get(['petID', 'petName', 'species', 'breed', 'age', 'sex', 'dateOfBirth', 'weight', 'photo_path'])
                 ->map(fn (Pet $pet) => [

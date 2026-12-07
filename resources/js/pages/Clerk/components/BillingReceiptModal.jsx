@@ -44,17 +44,22 @@ function NumberCell({ value, editing, onChange, money }) {
  * Billing receipt popup for a bill from the database (created when the vet completed the
  * visit). The clerk can adjust it, then "Mark as Paid" saves the receipt as shown and
  * settles it. Paid receipts are read-only.
+ *
+ * `readOnly`: the pet owner's view (Payment History). Only Print / Export PDF; no Edit,
+ * "Others" lines, reference number box or Mark as Paid, even while the bill is unpaid.
  */
-export default function BillingReceiptModal({ bill, onClose }) {
+export default function BillingReceiptModal({ bill, onClose, readOnly = false }) {
     const [draft, setDraft] = useState(bill);
     const [editing, setEditing] = useState(false);
     const [confirming, setConfirming] = useState(false);
     const [paying, setPaying] = useState(false);
     const [error, setError] = useState(null);
     const paid = bill.status === 'Paid';
+    // Nothing can be changed: the bill is settled, or the pet owner is viewing it.
+    const locked = paid || readOnly;
     // A paid receipt shows what was saved; until then, the clerk's working copy.
     const shown = paid ? bill : draft;
-    const isEditing = editing && !paid;
+    const isEditing = editing && !locked;
 
     useEffect(() => {
         const onKey = (event) => event.key === 'Escape' && onClose();
@@ -120,7 +125,7 @@ export default function BillingReceiptModal({ bill, onClose }) {
         <div className="paw-receipt-noprint flex flex-wrap items-center justify-between gap-3 px-6 pb-4 pt-6">
           <h2 id="billing-receipt-title" className="text-2xl font-extrabold text-[#1a0a3c]">Billing Receipt</h2>
           <div className="flex items-center gap-3">
-            {!paid && (<button type="button" onClick={() => setEditing((on) => !on)} aria-pressed={isEditing} className={`${headerButton} ${isEditing ? 'bg-paw-blue-soft' : ''}`}>
+            {!locked && (<button type="button" onClick={() => setEditing((on) => !on)} aria-pressed={isEditing} className={`${headerButton} ${isEditing ? 'bg-paw-blue-soft' : ''}`}>
                 {isEditing ? 'Done' : 'Edit'}
               </button>)}
             <button type="button" onClick={print} className={headerButton}>Print</button>
@@ -197,7 +202,7 @@ export default function BillingReceiptModal({ bill, onClose }) {
                       <td className="px-3 py-2.5 text-right">{peso.format(lineAmount(item))}</td>
                     </tr>))}
                   {/* A paid receipt's "Others" (if any) was saved as a normal line above. */}
-                  {!paid && (<>
+                  {!locked && (<>
                   <tr className={otherIsEmpty ? 'paw-receipt-noprint' : undefined}>
                     <td className="px-3 py-2.5">Others</td>
                     <td className="px-3 py-2.5 text-center">
@@ -267,11 +272,17 @@ export default function BillingReceiptModal({ bill, onClose }) {
               {shown.paidBy && <span>Received by <span className="font-semibold text-[#1a0a3c]">{shown.paidBy}</span></span>}
             </div>)}
 
+          {/* Pet owner viewing a bill that isn't settled yet. */}
+          {readOnly && !paid && (<div className="-mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-500" role="status">
+              <span className="rounded-full border border-red-500 bg-red-50 px-3 py-0.5 text-xs font-bold uppercase tracking-wide text-red-600">{shown.status || 'Unpaid'}</span>
+              <span>Please settle this bill at the clinic.</span>
+            </div>)}
+
           <div className="paw-receipt-noprint mt-4 flex flex-col gap-6">
-            {!paid && (<input type="text" value={shown.referenceNumber ?? ''} onChange={(event) => update({ referenceNumber: event.target.value })} placeholder="Enter receipt reference number" aria-label="Receipt reference number" className="w-full max-w-sm rounded-xl border border-gray-300 px-3 py-2.5 text-sm focus:border-paw-blue focus:outline-none"/>)}
+            {!locked && (<input type="text" value={shown.referenceNumber ?? ''} onChange={(event) => update({ referenceNumber: event.target.value })} placeholder="Enter receipt reference number" aria-label="Receipt reference number" className="w-full max-w-sm rounded-xl border border-gray-300 px-3 py-2.5 text-sm focus:border-paw-blue focus:outline-none"/>)}
             {error && <p className="-mt-3 text-sm text-red-600" role="alert">{error}</p>}
             <div className="flex items-center justify-between gap-3">
-              {!paid && (<button type="button" onClick={() => setConfirming(true)} disabled={paying} className="rounded-lg bg-paw-blue px-6 py-2 text-sm font-semibold text-white transition hover:bg-paw-blue-dark focus:outline-none focus:ring-2 focus:ring-violet-300 disabled:opacity-60">
+              {!locked && (<button type="button" onClick={() => setConfirming(true)} disabled={paying} className="rounded-lg bg-paw-blue px-6 py-2 text-sm font-semibold text-white transition hover:bg-paw-blue-dark focus:outline-none focus:ring-2 focus:ring-violet-300 disabled:opacity-60">
                   {paying ? 'Saving…' : 'Mark as Paid'}
                 </button>)}
               <p className="ml-auto text-sm text-gray-500">Page 1 of 1</p>
