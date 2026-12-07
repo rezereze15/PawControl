@@ -3,7 +3,7 @@ import { useState } from "react";
 import GoogleButton from "@/Components/GoogleButton";
 import LegalModal from "@/Components/LegalModal";
 import PasswordRequirements, { PASSWORD_POPUP_GROUP, PASSWORD_WEAK_MESSAGE, passwordIsStrong } from "@/Components/PasswordRequirements";
-import { Field, FloatingNote, PhonePrefix, SubmitButton, phonePrefixPad, withPhonePrefix } from "@/Components/AuthUi";
+import { Field, FloatingNote, PhonePrefix, SubmitButton, cleanPhoneDigits, phonePrefixPad, typingPhoneDigits, withPhonePrefix } from "@/Components/AuthUi";
 import { inputClass, ui } from "@/Components/authStyles";
 
 // Re-exported so existing imports (`import { Field } from '@/Components/RegisterForm'`) keep working.
@@ -70,7 +70,11 @@ export default function RegisterForm({ onSwitchToLogin }) {
         <Field id="contact-number" label="Contact number" required error={form.errors.phone}>
           {/* Fixed "+63" (Philippines) inside the box: the user types only the rest of the number. */}
           <PhonePrefix/>
-          <input type="tel" autoComplete="tel-national" inputMode="tel" placeholder="912 345 6789" required aria-label="Contact number, after +63" {...bind("phone", "contact-number", phonePrefixPad)}/>
+          {/* Digits only while typing ("09…" allowed); when the user leaves the box, the 0 is dropped (+63 replaces it). */}
+          <input type="tel" autoComplete="tel-national" inputMode="numeric" placeholder="912 345 6789" required aria-label="Contact number, after +63" {...bind("phone", "contact-number", phonePrefixPad)} onChange={(event) => {
+              form.setData("phone", typingPhoneDigits(event.target.value));
+              if (form.errors.phone) form.clearErrors("phone");
+          }} onBlur={() => form.setData("phone", cleanPhoneDigits(form.data.phone))}/>
         </Field>
       </div>
 

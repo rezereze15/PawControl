@@ -54,9 +54,35 @@ export const PHONE_PREFIX = '+63';
 /** Extra left padding so typing starts after the "+63 |" badge. */
 export const phonePrefixPad = 'pl-[4.5rem]';
 
-/** "9123456789" → "+639123456789" (empty stays empty, so "required" still works). */
+/** How many digits come after "+63" in a PH mobile number (9XX XXX XXXX). */
+export const PHONE_DIGITS = 10;
+
+/**
+ * WHILE TYPING: digits only, so letters, spaces, dashes and "+" are ignored.
+ * The familiar "09…" is allowed (up to 11 digits), and so is a pasted "63…" (up to 12);
+ * otherwise it stops at 10. cleanPhoneDigits() tidies it when the user leaves the box.
+ */
+export function typingPhoneDigits(value) {
+    const digits = String(value ?? '').replace(/\D/g, '');
+    const max = digits.startsWith('0') ? PHONE_DIGITS + 1 : digits.startsWith('63') ? PHONE_DIGITS + 2 : PHONE_DIGITS;
+    return digits.slice(0, max);
+}
+
+/**
+ * WHEN DONE (leaving the box, or submitting): just the digits after "+63".
+ *  - "0912…" → "912…" (the 0 is replaced by the +63 shown in front)
+ *  - a pasted "+63 912 345 6789" → "9123456789"
+ *  - stops at 10 digits
+ */
+export function cleanPhoneDigits(value) {
+    let digits = String(value ?? '').replace(/\D/g, '');
+    if (digits.startsWith('63') && digits.length > PHONE_DIGITS) digits = digits.slice(2);
+    return digits.replace(/^0+/, '').slice(0, PHONE_DIGITS);
+}
+
+/** "09123456789" or "9123456789" → "+639123456789" (empty stays empty, so "required" still works). */
 export function withPhonePrefix(phone) {
-    const rest = String(phone ?? '').trim();
+    const rest = cleanPhoneDigits(phone);
     return rest ? `${PHONE_PREFIX}${rest}` : '';
 }
 
@@ -66,7 +92,7 @@ export function withPhonePrefix(phone) {
  */
 export function PhonePrefix() {
     return (<span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 z-10 flex items-center gap-2.5 pl-4">
-      <span className="text-[15px] font-semibold tracking-[0.02em] text-[#45199a]">{PHONE_PREFIX}</span>
+      <span className="text-[15px] font-semibold tracking-[0.02em]">{PHONE_PREFIX}</span>
       <span className="h-5 w-px bg-[#dcd8e8]"/>
     </span>);
 }
