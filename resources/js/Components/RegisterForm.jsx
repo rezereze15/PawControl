@@ -3,7 +3,7 @@ import { useState } from "react";
 import GoogleButton from "@/Components/GoogleButton";
 import LegalModal from "@/Components/LegalModal";
 import PasswordRequirements, { PASSWORD_POPUP_GROUP, PASSWORD_WEAK_MESSAGE, passwordIsStrong } from "@/Components/PasswordRequirements";
-import { Field, FloatingNote, SubmitButton } from "@/Components/AuthUi";
+import { Field, FloatingNote, PhonePrefix, SubmitButton, phonePrefixPad, withPhonePrefix } from "@/Components/AuthUi";
 import { inputClass, ui } from "@/Components/authStyles";
 
 // Re-exported so existing imports (`import { Field } from '@/Components/RegisterForm'`) keep working.
@@ -34,6 +34,8 @@ export default function RegisterForm({ onSwitchToLogin }) {
             form.setError("password", PASSWORD_WEAK_MESSAGE);
             return;
         }
+        // The box shows a fixed "+63", so send the full number, e.g. "+639123456789".
+        form.transform((data) => ({ ...data, phone: withPhonePrefix(data.phone) }));
         form.post("/register", { onError: () => form.reset("password", "password_confirmation") });
     }
     // Shared props for each input: value binding, error state and a11y wiring.
@@ -66,7 +68,9 @@ export default function RegisterForm({ onSwitchToLogin }) {
           <input type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="Choose a username" required {...bind("username", "username")}/>
         </Field>
         <Field id="contact-number" label="Contact number" required error={form.errors.phone}>
-          <input type="tel" autoComplete="tel" inputMode="tel" placeholder="Your phone number" required {...bind("phone", "contact-number")}/>
+          {/* Fixed "+63" (Philippines) inside the box: the user types only the rest of the number. */}
+          <PhonePrefix/>
+          <input type="tel" autoComplete="tel-national" inputMode="tel" placeholder="912 345 6789" required aria-label="Contact number, after +63" {...bind("phone", "contact-number", phonePrefixPad)}/>
         </Field>
       </div>
 

@@ -47,3 +47,26 @@ export function Field({ id, label, required = false, optional = false, error, cl
       </div>
     </div>);
 }
+
+/** Philippine country code shown in front of every contact number box. */
+export const PHONE_PREFIX = '+63';
+
+/** Extra left padding so typing starts after the "+63 |" badge. */
+export const phonePrefixPad = 'pl-[4.5rem]';
+
+/** "9123456789" → "+639123456789" (empty stays empty, so "required" still works). */
+export function withPhonePrefix(phone) {
+    const rest = String(phone ?? '').trim();
+    return rest ? `${PHONE_PREFIX}${rest}` : '';
+}
+
+/**
+ * Fixed "+63" badge inside a contact number box (put it right before the input in a <Field>).
+ * Clicks pass through to the input, and it can't be deleted.
+ */
+export function PhonePrefix() {
+    return (<span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 z-10 flex items-center gap-2.5 pl-4">
+      <span className="text-[15px] font-semibold tracking-[0.02em] text-[#45199a]">{PHONE_PREFIX}</span>
+      <span className="h-5 w-px bg-[#dcd8e8]"/>
+    </span>);
+}
