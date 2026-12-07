@@ -301,6 +301,11 @@ class AuthController extends Controller
 
         $request->session()->regenerate();
 
+        // Still on the default password a clerk gave them: set up their own first.
+        if ($request->user()->mustChangePassword()) {
+            return redirect()->route('password.setup');
+        }
+
         return redirect()->intended(route('dashboard'));
     }
 

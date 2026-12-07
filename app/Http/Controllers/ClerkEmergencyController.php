@@ -9,6 +9,7 @@ use App\Models\Pet;
 use App\Models\Role;
 use App\Models\User;
 use App\Support\RegistrationRules;
+use App\Support\WalkInAccount;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -18,10 +19,10 @@ use Illuminate\Support\Str;
 
 /**
  * Clerk-only emergency walk-ins, for a registered owner (one of their pets, or a new one) or
- * an owner without an account (a new pet). Everything goes into the same pets / appointments
- * tables as online bookings, already Confirmed, so the veterinarians see them straight away
- * in their usual queue. The only differences: is_emergency = true, created_by = the clerk,
- * and (for owners without an account) no linked user.
+ * an owner without an account (one is created for them, with a new pet). Everything goes into
+ * the same users / pets / appointments tables as online bookings, already Confirmed, so the
+ * veterinarians see them straight away in their usual queue. The only differences:
+ * is_emergency = true and created_by = the clerk.
  */
 class ClerkEmergencyController extends Controller
 {
@@ -85,13 +86,18 @@ class ClerkEmergencyController extends Controller
     {
         $validated = $request->validated();
         $clerkId = $request->user()->getAuthIdentifier();
-        $owner = $validated['owner_type'] === StoreEmergencyWalkInRequest::OWNER_EXISTING
-            ? User::query()->findOrFail($validated['owner_id'])
-            : null;
-        $ownerName = $owner?->name ?? $validated['walk_in_owner_name'];
-        $name = RegistrationRules::splitName($ownerName);
 
-        $appointment = DB::transaction(function () use ($request, $validated, $owner, $ownerName, $name, $clerkId) {
+        [$appointment, $newAccount] = DB::transaction(function () use ($request, $validated, $clerkId) {
+            // An owner without an account gets one now, so the pet and its visit are theirs from the start.
+            $newAccount = $request->createsAccount() ? WalkInAccount::create([
+                'first_name' => $validated['walk_in_first_name'],
+                'last_name' => $validated['walk_in_last_name'],
+                'email' => $validated['walk_in_email'],
+                'phone' => $validated['walk_in_owner_phone'],
+            ]) : null;
+            $owner = $newAccount['user'] ?? User::query()->findOrFail($validated['owner_id']);
+            $name = RegistrationRules::splitName($owner->name);
+
             // A registered pet is used as it is; otherwise the new pet's profile is created.
             $pet = $request->usesExistingPet() ? Pet::query()->findOrFail($validated['pet_id']) : Pet::create([
                 'petName' => $validated['petName'],
@@ -100,16 +106,13 @@ class ClerkEmergencyController extends Controller
                 'sex' => $validated['sex'] ?? null,
                 'age' => $validated['age'] ?? null,
                 'weight' => $validated['weight'] ?? null,
-                'petOwnerID' => $owner?->id,
-                // Only for owners without an account; account owners' details come from users.
-                'walk_in_owner_name' => $owner ? null : $validated['walk_in_owner_name'],
-                'walk_in_owner_phone' => $owner ? null : $validated['walk_in_owner_phone'],
+                'petOwnerID' => $owner->id,
             ]);
 
             $now = now();
 
             $appointment = Appointment::create([
-                'ar_first_name' => Str::limit($name['first_name'] ?: $ownerName, 50, ''),
+                'ar_first_name' => Str::limit($name['first_name'] ?: $owner->name, 50, ''),
                 'ar_last_name' => Str::limit($name['last_name'], 50, ''),
                 'pet_id' => $pet->petID,
                 'service_type' => Appointment::EMERGENCY_SERVICE,
@@ -120,7 +123,7 @@ class ClerkEmergencyController extends Controller
                 'status' => Appointment::STATUS_CONFIRMED,
                 'reviewed_by' => $clerkId,
                 'reviewed_at' => $now,
-                'user_id' => $owner?->id,
+                'user_id' => $owner->id,
                 'is_emergency' => true,
                 'created_by' => $clerkId,
             ]);
@@ -128,12 +131,20 @@ class ClerkEmergencyController extends Controller
             // Accepted on creation, so it gets its medical record right away.
             MedicalRecord::forAcceptedAppointment($appointment, $clerkId);
 
-            return $appointment;
+            return [$appointment, $newAccount];
         });
 
-        return back()
+        $response = back()
             ->with('success', "Emergency walk-in for {$appointment->pet->petName} saved. It is now in the veterinarians' queue.")
             ->with('referenceNumber', $appointment->reference_number);
+
+        // Shown once to the clerk, to pass on to the owner. The owner must replace the password on first login.
+        return $newAccount === null ? $response : $response->with('newAccount', [
+            'name' => $newAccount['user']->name,
+            'username' => $newAccount['user']->username,
+            'email' => $newAccount['user']->email,
+            'password' => $newAccount['password'],
+        ]);
     }
 
     /**

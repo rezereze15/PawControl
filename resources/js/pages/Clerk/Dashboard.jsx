@@ -12,11 +12,15 @@ import FlashToast from '@/Components/FlashToast';
 import { clerkNotifications } from '../shared/dashboard/notifications';
 import UserSettings from '../Customer/modules/UserSettings';
 import EmergencyWalkInModal from './components/EmergencyWalkInModal';
+import NewAccountCredentialsModal from './components/NewAccountCredentialsModal';
 export default function ClerkDashboard({ username, onLogout, profile, upcomingAppointments = [], clerkHome = {}, patientRecords = [], billings = [], flash, errors = {} }) {
     const [section, setSection] = useState("home");
     const [sidebarOpen, setSidebarOpen] = useState(true);
     const [emergencyOpen, setEmergencyOpen] = useState(false);
     const openEmergency = () => setEmergencyOpen(true);
+    // Login details of an account just created for a walk-in owner: shown once, until closed.
+    const newAccount = flash?.newAccount;
+    const [dismissedAccount, setDismissedAccount] = useState(null);
 
     // Red dot on a tab when something new arrives (a booking, a bill) until the clerk opens it.
     const seenKey = (tab) => `paw-tab-seen:${profile?.id ?? username}:${tab}`;
@@ -77,6 +81,7 @@ export default function ClerkDashboard({ username, onLogout, profile, upcomingAp
         <FlashToast message={flash?.success}/>
         <FlashToast message={errors.appointment} tone="error" title="Could not update appointment"/>
         {emergencyOpen && <EmergencyWalkInModal onClose={() => setEmergencyOpen(false)}/>}
+        {newAccount && newAccount.username !== dismissedAccount && <NewAccountCredentialsModal account={newAccount} onClose={() => setDismissedAccount(newAccount.username)}/>}
         {section === "home" && (<ClerkHomeSection username={username} appointments={upcomingAppointments} stats={clerkHome} onNavigate={setSection} onEmergency={openEmergency}/>)}
           {section === "records" && <PatientRecords patients={patientRecords} compact/>}
           {section === "appointments" && <ClerkAppointments appointments={upcomingAppointments} onEmergency={openEmergency}/>}

@@ -2,16 +2,21 @@ import { useEffect, useRef, useState } from "react";
 import { useForm } from "@inertiajs/react";
 import { PetAvatar } from "../../shared/dashboard/PetAvatar";
 import { formatPetAge } from "../../shared/dashboard/petAge";
+import BreedField from "../../shared/dashboard/BreedField";
+import { BREED_FIELDS, BREED_MIXED, EMPTY_BREED, validateBreed } from "../../shared/dashboard/petBreed";
 import Skeleton from "@/Components/Skeleton";
 
 const input = "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800 focus:border-[#3b0f8c] focus:outline-none focus:ring-1 focus:ring-[#3b0f8c]";
 const heading = "text-sm font-extrabold uppercase tracking-wide text-[#3b0f8c]";
 const PHONE = /^\+?[0-9][0-9\s\-()]{6,28}$/;
-const PET_FIELDS = ["petName", "species", "breed", "sex", "age", "weight"];
+// A quick shape check only; the server validates the email properly.
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const NEW_ACCOUNT_FIELDS = ["walk_in_first_name", "walk_in_last_name", "walk_in_email", "walk_in_owner_phone"];
+const PET_FIELDS = ["petName", "species", ...BREED_FIELDS, "sex", "age", "weight"];
 
 const OWNER_OPTIONS = [
     { value: "existing", title: "Already has an account", body: "Find the owner, then pick one of their pets or add a new one." },
-    { value: "walk_in", title: "Does not have an account", body: "Enter the owner's name and contact number, then add the pet." },
+    { value: "walk_in", title: "Does not have an account", body: "Create an account for the owner with their name, email and contact number, then add the pet." },
 ];
 
 function Field({ id, label, required, error, hint, children, className = "" }) {
@@ -40,14 +45,18 @@ function validate(data, selectedOwner) {
         return errors;
     }
     if (!isExisting) {
-        if (!data.walk_in_owner_name.trim()) errors.walk_in_owner_name = "The owner's name is required.";
+        if (!data.walk_in_first_name.trim()) errors.walk_in_first_name = "The owner's first name is required.";
+        if (!data.walk_in_last_name.trim()) errors.walk_in_last_name = "The owner's last name is required.";
+        if (!data.walk_in_email.trim()) errors.walk_in_email = "The owner's email is required to create their account.";
+        else if (!EMAIL.test(data.walk_in_email.trim())) errors.walk_in_email = "Enter a valid email address.";
         if (!data.walk_in_owner_phone.trim()) errors.walk_in_owner_phone = "The owner's contact number is required.";
         else if (!PHONE.test(data.walk_in_owner_phone.trim())) errors.walk_in_owner_phone = "Enter a valid contact number (digits, spaces, + - and brackets only).";
     }
     if (!isExisting || data.pet_type === "new") {
         if (!data.petName.trim()) errors.petName = "The pet's name is required.";
         if (!data.species) errors.species = "Select the species.";
-        if (!data.breed.trim()) errors.breed = "The breed is required (use \"Unknown\" or \"Mixed\" if unsure).";
+        if (data.breed_mode === BREED_MIXED) Object.assign(errors, validateBreed(data));
+        else if (!data.breed.trim()) errors.breed = "The breed is required (use \"Unknown\" or \"Mixed\" if unsure).";
         if (data.age !== "" && !(Number.isInteger(Number(data.age)) && Number(data.age) >= 0 && Number(data.age) <= 40)) errors.age = "Enter the age in whole years (0–40).";
         if (data.weight !== "" && !(Number(data.weight) >= 0)) errors.weight = "Enter a valid weight in kg.";
     }
@@ -226,11 +235,13 @@ export default function EmergencyWalkInModal({ onClose }) {
         owner_id: "",
         pet_type: "",
         pet_id: "",
-        walk_in_owner_name: "",
+        walk_in_first_name: "",
+        walk_in_last_name: "",
+        walk_in_email: "",
         walk_in_owner_phone: "",
         petName: "",
         species: "",
-        breed: "",
+        ...EMPTY_BREED,
         sex: "",
         age: "",
         weight: "",
@@ -279,7 +290,7 @@ export default function EmergencyWalkInModal({ onClose }) {
             // Send only the fields for the chosen path.
             let unused = ["owner_id", "pet_type", "pet_id"];
             if (data.owner_type === "existing") {
-                unused = ["walk_in_owner_name", "walk_in_owner_phone", ...(data.pet_type === "existing" ? PET_FIELDS : ["pet_id"])];
+                unused = [...NEW_ACCOUNT_FIELDS, ...(data.pet_type === "existing" ? PET_FIELDS : ["pet_id"])];
             }
             unused.forEach((field) => delete payload[field]);
             return payload;
@@ -336,10 +347,17 @@ export default function EmergencyWalkInModal({ onClose }) {
           </section>)}
 
           {isWalkIn && (<section aria-labelledby="emergency-owner-heading" className="flex flex-col gap-4">
-            <h3 id="emergency-owner-heading" className={heading}>Owner</h3>
+            <h3 id="emergency-owner-heading" className={heading}>New pet owner account</h3>
+            <p className="-mt-2 text-xs text-gray-500">An account is created for the owner when you save. You&apos;ll get their login details to give them; they choose their own password the first time they log in.</p>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field id="emergency-owner-name" label="Owner Name" required error={form.errors.walk_in_owner_name}>
-                <input id="emergency-owner-name" className={input} value={form.data.walk_in_owner_name} onChange={set("walk_in_owner_name")} maxLength={100} autoComplete="off" autoFocus/>
+              <Field id="emergency-owner-first-name" label="First Name" required error={form.errors.walk_in_first_name}>
+                <input id="emergency-owner-first-name" className={input} value={form.data.walk_in_first_name} onChange={set("walk_in_first_name")} maxLength={100} autoComplete="off" autoFocus/>
+              </Field>
+              <Field id="emergency-owner-last-name" label="Last Name" required error={form.errors.walk_in_last_name}>
+                <input id="emergency-owner-last-name" className={input} value={form.data.walk_in_last_name} onChange={set("walk_in_last_name")} maxLength={100} autoComplete="off"/>
+              </Field>
+              <Field id="emergency-owner-email" label="Email" required error={form.errors.walk_in_email} hint="They can log in with this email or the username we create.">
+                <input id="emergency-owner-email" type="email" inputMode="email" className={input} value={form.data.walk_in_email} onChange={set("walk_in_email")} maxLength={255} placeholder="name@example.com" autoComplete="off"/>
               </Field>
               <Field id="emergency-owner-phone" label="Contact Number" required error={form.errors.walk_in_owner_phone}>
                 <input id="emergency-owner-phone" type="tel" inputMode="tel" className={input} value={form.data.walk_in_owner_phone} onChange={set("walk_in_owner_phone")} maxLength={30} placeholder="09XX XXX XXXX" autoComplete="off"/>
@@ -360,8 +378,8 @@ export default function EmergencyWalkInModal({ onClose }) {
                   <option value="Cat">Cat</option>
                 </select>
               </Field>
-              <Field id="emergency-breed" label="Breed" required error={form.errors.breed}>
-                <input id="emergency-breed" className={input} value={form.data.breed} onChange={set("breed")} maxLength={50} placeholder="e.g. Aspin, Mixed, Unknown"/>
+              <Field id="emergency-breed" label="Breed" required error={form.errors.breed} className={form.data.breed_mode === BREED_MIXED ? "sm:col-span-2" : ""}>
+                <BreedField id="emergency-breed" data={form.data} onChange={(name, value) => { form.setData(name, value); form.clearErrors(name, "breed"); }} errors={form.errors} inputClassName={input} placeholder="e.g. Aspin, Mixed, Unknown"/>
               </Field>
               <Field id="emergency-sex" label="Sex" error={form.errors.sex}>
                 <select id="emergency-sex" className={input} value={form.data.sex} onChange={set("sex")}>

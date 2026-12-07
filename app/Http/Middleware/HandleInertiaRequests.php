@@ -44,6 +44,8 @@ class HandleInertiaRequests extends Middleware
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'referenceNumber' => fn () => $request->session()->get('referenceNumber'),
+                // Login details of a pet owner account a clerk just created (emergency walk-in).
+                'newAccount' => fn () => $request->session()->get('newAccount'),
             ],
         ];
     }

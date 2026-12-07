@@ -182,6 +182,8 @@ class PasswordResetController extends Controller
 
         if ($user) {
             $user->password = Hash::make($validated['password']);
+            // A password they chose themselves replaces a clerk's default one.
+            $user->must_change_password = false;
             // Invalidates "remember me" cookies; other logged-in sessions are signed
             // out by the auth.session middleware because the password hash changed.
             $user->setRememberToken(Str::random(60));

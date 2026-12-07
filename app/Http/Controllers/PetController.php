@@ -6,8 +6,10 @@ use App\Http\Requests\StorePetRequest;
 use App\Http\Requests\UpdatePetPhotoRequest;
 use App\Models\Pet;
 use App\Services\SupabaseStorage;
+use App\Support\PetBreed;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -20,9 +22,9 @@ class PetController extends Controller
 
     public function store(StorePetRequest $request): RedirectResponse
     {
-        $validated = $request->validated();
-        $photo = $validated['photo'] ?? null;
-        unset($validated['photo']);
+        $photo = $request->validated('photo');
+        // `breed` already holds the finished breed; the mode and the two mixed breeds aren't columns.
+        $validated = Arr::except($request->validated(), ['photo', ...PetBreed::INPUTS]);
         $validated['age'] = ! empty($validated['dateOfBirth'])
             ? Carbon::parse($validated['dateOfBirth'])->age
             : null;

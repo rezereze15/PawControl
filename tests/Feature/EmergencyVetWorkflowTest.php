@@ -69,11 +69,13 @@ class EmergencyVetWorkflowTest extends TestCase
             ->where('patientRecords.0.id', $record->pet_id)
             ->where('patientRecords.0.visits.0.appointmentId', $appointment->id)
             ->where('patientRecords.0.owner.name', $entry === 'walk_in' ? 'Maria Cruz' : 'Juana Reyes')
-            ->where('patientRecords.0.isWalkIn', $entry === 'walk_in'));
+            // A walk-in owner now gets an account, so the pet is linked to it.
+            ->where('patientRecords.0.isWalkIn', false));
 
         if ($entry === 'walk_in') {
-            $this->assertNull($appointment->user_id);
-            $this->assertNull($record->pet->petOwnerID);
+            $account = User::query()->where('email', 'maria@example.com')->sole();
+            $this->assertSame($account->id, $appointment->user_id);
+            $this->assertSame($account->id, $record->pet->petOwnerID);
         }
     }
 
@@ -287,7 +289,7 @@ class EmergencyVetWorkflowTest extends TestCase
         $this->post(route('clerk.emergency.store'), ['notes' => 'Limping', ...match ($entry) {
             'existing' => ['owner_type' => 'existing', 'owner_id' => $owner->id, 'pet_type' => 'existing', 'pet_id' => $pet->petID],
             'new' => ['owner_type' => 'existing', 'owner_id' => $owner->id, 'pet_type' => 'new', ...$newPet],
-            'walk_in' => ['owner_type' => 'walk_in', 'walk_in_owner_name' => 'Maria Cruz', 'walk_in_owner_phone' => '09171234567', ...$newPet],
+            'walk_in' => ['owner_type' => 'walk_in', 'walk_in_first_name' => 'Maria', 'walk_in_last_name' => 'Cruz', 'walk_in_email' => 'maria@example.com', 'walk_in_owner_phone' => '09171234567', ...$newPet],
         }])->assertSessionHasNoErrors();
 
         return MedicalRecord::query()->sole();

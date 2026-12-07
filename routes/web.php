@@ -12,9 +12,11 @@ use App\Http\Controllers\GoogleAuthController;
 use App\Http\Controllers\MedicalRecordAmendmentController;
 use App\Http\Controllers\MedicalRecordController;
 use App\Http\Controllers\PasswordResetController;
+use App\Http\Controllers\PasswordSetupController;
 use App\Http\Controllers\PetController;
 use App\Http\Controllers\ProfileCompletionController;
 use App\Http\Controllers\UserSettingsController;
+use App\Http\Middleware\EnsurePasswordIsChanged;
 use App\Http\Middleware\EnsureProfileIsComplete;
 use Illuminate\Support\Facades\Route;
 
@@ -66,10 +68,20 @@ Route::middleware('guest')->group(function (): void {
 // sign-ups that haven't filled in the "complete your profile" modal yet; only logout,
 // the dashboard (which shows the modal, without data) and the modal's save endpoint are exempt.
 // auth.session: signs out other sessions once the user's password changes (e.g. after a reset).
-Route::middleware(['auth', 'auth.session', EnsureProfileIsComplete::class])->group(function (): void {
+// EnsurePasswordIsChanged: accounts a clerk created with a default password reach only
+// the "set up your new password" page (and logout) until they choose their own.
+Route::middleware(['auth', 'auth.session', EnsurePasswordIsChanged::class, EnsureProfileIsComplete::class])->group(function (): void {
     Route::post('/logout', [AuthController::class, 'destroy'])
-        ->withoutMiddleware(EnsureProfileIsComplete::class)
+        ->withoutMiddleware([EnsurePasswordIsChanged::class, EnsureProfileIsComplete::class])
         ->name('logout');
+
+    Route::get('/password/setup', [PasswordSetupController::class, 'show'])
+        ->withoutMiddleware([EnsurePasswordIsChanged::class, EnsureProfileIsComplete::class])
+        ->name('password.setup');
+    Route::post('/password/setup', [PasswordSetupController::class, 'store'])
+        ->withoutMiddleware([EnsurePasswordIsChanged::class, EnsureProfileIsComplete::class])
+        ->middleware('throttle:10,1')
+        ->name('password.setup.store');
 
     // Save endpoint for the "complete your profile" modal on the dashboard (no page of its own).
     Route::post('/profile/complete', [ProfileCompletionController::class, 'store'])

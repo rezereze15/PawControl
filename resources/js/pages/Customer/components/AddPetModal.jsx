@@ -3,6 +3,8 @@ import { createPortal } from "react-dom";
 import HintIcon from "./HintIcon";
 import { useForm } from "@inertiajs/react";
 import { formatPetAge } from "../../shared/dashboard/petAge";
+import BreedField from "../../shared/dashboard/BreedField";
+import { BREED_MIXED, EMPTY_BREED, validateBreed } from "../../shared/dashboard/petBreed";
 
 const fields = [
     { name: "petName", label: "Pet name", placeholder: "e.g. Milo", required: true, autoComplete: "off" },
@@ -18,7 +20,7 @@ function AddPetModal({ onClose }) {
     const form = useForm({
         petName: "",
         species: "",
-        breed: "",
+        ...EMPTY_BREED,
         age: "",
         sex: "",
         dateOfBirth: "",
@@ -53,6 +55,12 @@ function AddPetModal({ onClose }) {
 
     function submit(event) {
         event.preventDefault();
+        // Mixed Breed: both breeds, and two different ones (the server checks again).
+        const breedErrors = form.data.breed_mode === BREED_MIXED ? validateBreed(form.data) : {};
+        if (Object.keys(breedErrors).length > 0) {
+            form.setError(breedErrors);
+            return;
+        }
         form.post("/pets", {
             forceFormData: true,
             preserveScroll: true,
@@ -120,7 +128,7 @@ function AddPetModal({ onClose }) {
                         </div>
                         <div className="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-6">
                             {fields.map((field) => (
-                                <div key={field.name} className="sm:col-span-3">
+                                <div key={field.name} className={field.name === "breed" && form.data.breed_mode === BREED_MIXED ? "sm:col-span-6" : "sm:col-span-3"}>
                                     <div className="mb-1.5 flex items-center">
                                         <label className="text-sm font-semibold text-slate-700" htmlFor={`new-pet-${field.name}`}>
                                             {field.label}{field.required && <span className="ml-1 text-red-500">*</span>}
@@ -128,7 +136,16 @@ function AddPetModal({ onClose }) {
                                         {field.hint && <HintIcon id={`new-pet-${field.name}-hint`} text={field.hint}/>}
                                     </div>
                                     <div className="relative">
-                                        {field.options ? <select
+                                        {field.name === "breed" ? <BreedField
+                                            id="new-pet-breed"
+                                            data={form.data}
+                                            onChange={(name, value) => { form.setData(name, value); form.clearErrors(name, "breed"); }}
+                                            errors={form.errors}
+                                            inputClassName={fieldClass("breed")}
+                                            placeholder={field.placeholder}
+                                            required={field.required}
+                                            describedBy={form.errors.breed ? "new-pet-breed-error" : undefined}
+                                        /> : field.options ? <select
                                             id={`new-pet-${field.name}`}
                                             className={fieldClass(field.name)}
                                             value={form.data[field.name]}

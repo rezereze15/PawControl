@@ -23,6 +23,7 @@ use Illuminate\Support\Carbon;
  * @property int $roleID
  * @property string $role roleName of the linked ROLES row (computed from roleID)
  * @property string $status
+ * @property bool $must_change_password still on the default password a clerk gave it
  * @property Carbon|null $last_login_at
  * @property Carbon|null $terms_accepted_at
  * @property string|null $terms_version
@@ -30,7 +31,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['name', 'username', 'email', 'password', 'phone', 'address', 'role', 'roleID', 'status', 'profile_photo_path', 'google_id', 'avatar', 'needs_profile_completion'])]
+#[Fillable(['name', 'username', 'email', 'password', 'phone', 'address', 'role', 'roleID', 'status', 'profile_photo_path', 'google_id', 'avatar', 'needs_profile_completion', 'must_change_password'])]
 #[Hidden(['password', 'remember_token', 'profile_photo_path', 'google_id'])]
 class User extends Authenticatable
 {
@@ -63,6 +64,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'needs_profile_completion' => 'boolean',
+            'must_change_password' => 'boolean',
             'roleID' => 'integer',
             'last_login_at' => 'datetime',
             'terms_accepted_at' => 'datetime',
@@ -96,6 +98,12 @@ class User extends Authenticatable
     public function hasCompleteProfile(): bool
     {
         return ! $this->needs_profile_completion;
+    }
+
+    /** Created by a clerk with a default password: must choose their own before using the app. */
+    public function mustChangePassword(): bool
+    {
+        return (bool) $this->must_change_password;
     }
 
     public function pets(): HasMany

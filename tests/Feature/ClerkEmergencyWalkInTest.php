@@ -7,6 +7,7 @@ use App\Models\Pet;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -54,22 +55,40 @@ class ClerkEmergencyWalkInTest extends TestCase
         $this->actingAs($clerk)
             ->post(route('clerk.emergency.store'), $this->petFields([
                 'owner_type' => 'walk_in',
-                'walk_in_owner_name' => 'Maria Dela Cruz',
+                'walk_in_first_name' => 'Maria', 'walk_in_last_name' => 'Dela Cruz', 'walk_in_email' => 'maria@example.com',
                 'walk_in_owner_phone' => '0917 123 4567',
             ]))
             ->assertRedirect()
             ->assertSessionHasNoErrors()
-            ->assertSessionHas('success');
+            ->assertSessionHas('success')
+            // Shown once to the clerk to pass on to the owner.
+            ->assertSessionHas('newAccount', [
+                'name' => 'Maria Dela Cruz',
+                'username' => 'mariadelacruz',
+                'email' => 'maria@example.com',
+                'password' => 'Maria123',
+            ]);
+
+        // A pet owner account is created on the spot, on a default password to replace at first login.
+        $owner = User::query()->where('email', 'maria@example.com')->sole();
+        $this->assertSame('Maria Dela Cruz', $owner->name);
+        $this->assertSame('mariadelacruz', $owner->username);
+        $this->assertSame('0917 123 4567', $owner->phone);
+        $this->assertSame('customer', $owner->role);
+        $this->assertSame(User::STATUS_ACTIVE, $owner->status);
+        $this->assertTrue($owner->must_change_password);
+        $this->assertTrue(Hash::check('Maria123', $owner->password));
+        $this->assertNull($owner->terms_accepted_at);
 
         $pet = Pet::sole();
-        $this->assertNull($pet->petOwnerID);
-        $this->assertSame('Maria Dela Cruz', $pet->walk_in_owner_name);
-        $this->assertSame('0917 123 4567', $pet->walk_in_owner_phone);
+        $this->assertSame($owner->id, $pet->petOwnerID);
+        $this->assertNull($pet->walk_in_owner_name);
+        $this->assertNull($pet->walk_in_owner_phone);
         $this->assertSame(4, $pet->age);
 
         $appointment = Appointment::sole();
         $this->assertSame($pet->petID, $appointment->pet_id);
-        $this->assertNull($appointment->user_id);
+        $this->assertSame($owner->id, $appointment->user_id);
         $this->assertTrue($appointment->is_emergency);
         $this->assertSame($clerk->id, $appointment->created_by);
         $this->assertSame($clerk->id, $appointment->reviewed_by);
@@ -112,7 +131,7 @@ class ClerkEmergencyWalkInTest extends TestCase
     {
         $this->actingAs($this->clerk())->post(route('clerk.emergency.store'), $this->petFields([
             'owner_type' => 'walk_in',
-            'walk_in_owner_name' => 'Maria Dela Cruz',
+            'walk_in_first_name' => 'Maria', 'walk_in_last_name' => 'Dela Cruz', 'walk_in_email' => 'maria@example.com',
             'walk_in_owner_phone' => '09171234567',
         ]));
         $appointment = Appointment::sole();
@@ -128,10 +147,11 @@ class ClerkEmergencyWalkInTest extends TestCase
                 ->where('confirmedAppointments.0.phone', '09171234567')
                 ->where('confirmedAppointments.0.type', 'Emergency')
                 ->where('confirmedAppointments.0.isEmergency', true)
-                ->where('confirmedAppointments.0.isWalkIn', true)
+                // Linked to the account created for the owner, not an unlinked walk-in.
+                ->where('confirmedAppointments.0.isWalkIn', false)
                 ->has('patientRecords', 1)
                 ->where('patientRecords.0.owner.name', 'Maria Dela Cruz')
-                ->where('patientRecords.0.isWalkIn', true)
+                ->where('patientRecords.0.isWalkIn', false)
                 ->where('patientRecords.0.visits.0.notes', 'Hit by a motorcycle, bleeding from the left hind leg.')
                 ->where('patientRecords.0.visits.0.isEmergency', true));
     }
@@ -141,7 +161,7 @@ class ClerkEmergencyWalkInTest extends TestCase
         $clerk = $this->clerk();
         $this->actingAs($clerk)->post(route('clerk.emergency.store'), $this->petFields([
             'owner_type' => 'walk_in',
-            'walk_in_owner_name' => 'Maria Dela Cruz',
+            'walk_in_first_name' => 'Maria', 'walk_in_last_name' => 'Dela Cruz', 'walk_in_email' => 'maria@example.com',
             'walk_in_owner_phone' => '09171234567',
         ]));
 
@@ -212,7 +232,7 @@ class ClerkEmergencyWalkInTest extends TestCase
         $registered = Pet::create(['petName' => 'Mingming', 'species' => 'Cat', 'breed' => 'Puspin', 'petOwnerID' => $this->customer()->id]);
 
         $this->actingAs($this->clerk())->post(route('clerk.emergency.store'), $this->petFields([
-            'owner_type' => 'walk_in', 'walk_in_owner_name' => 'Maria', 'walk_in_owner_phone' => '09171234567',
+            'owner_type' => 'walk_in', 'walk_in_first_name' => 'Maria', 'walk_in_last_name' => 'Cruz', 'walk_in_email' => 'maria@example.com', 'walk_in_owner_phone' => '09171234567',
             'pet_type' => 'existing', 'pet_id' => $registered->petID,
         ]))->assertSessionHasNoErrors();
 
@@ -237,11 +257,11 @@ class ClerkEmergencyWalkInTest extends TestCase
 
     public function test_emergencies_reach_the_vet_today_at_any_clinic_hour(): void
     {
-        foreach (['2026-11-24 02:00:00', '2026-11-24 23:30:00'] as $clinicTime) {
+        foreach (['2026-11-24 02:00:00', '2026-11-24 23:30:00'] as $i => $clinicTime) {
             $this->travelTo(Carbon::parse($clinicTime, 'Asia/Manila'));
             $this->actingAs($this->clerk())->post(route('clerk.emergency.store'), $this->petFields([
-                'owner_type' => 'walk_in', 'walk_in_owner_name' => 'Maria', 'walk_in_owner_phone' => '09171234567',
-            ]));
+                'owner_type' => 'walk_in', 'walk_in_first_name' => 'Maria', 'walk_in_last_name' => 'Cruz', 'walk_in_email' => "maria{$i}@example.com", 'walk_in_owner_phone' => '09171234567',
+            ]))->assertSessionHasNoErrors();
             $appointment = Appointment::query()->latest('id')->firstOrFail();
             $this->assertSame($clinicTime, $appointment->app_date_time->format('Y-m-d H:i:s'));
             $this->assertStringStartsWith('EMR-261124-', $appointment->reference_number);
@@ -261,7 +281,7 @@ class ClerkEmergencyWalkInTest extends TestCase
 
     public function test_only_clerks_can_create_emergency_walk_ins(): void
     {
-        $payload = $this->petFields(['owner_type' => 'walk_in', 'walk_in_owner_name' => 'A B', 'walk_in_owner_phone' => '09171234567']);
+        $payload = $this->petFields(['owner_type' => 'walk_in', 'walk_in_first_name' => 'A', 'walk_in_last_name' => 'B', 'walk_in_email' => 'ab@example.com', 'walk_in_owner_phone' => '09171234567']);
 
         foreach (['customer', 'veterinarian', 'admin', 'owner'] as $role) {
             $this->actingAs(User::factory()->create(['role' => $role, 'status' => 'Active']))
@@ -285,7 +305,7 @@ class ClerkEmergencyWalkInTest extends TestCase
         $this->actingAs($this->clerk())
             ->post(route('clerk.emergency.store'), [
                 'owner_type' => 'walk_in',
-                'walk_in_owner_name' => 'Maria',
+                'walk_in_first_name' => 'Maria', 'walk_in_last_name' => 'Cruz', 'walk_in_email' => 'maria@example.com',
                 'walk_in_owner_phone' => '09171234567',
                 'petName' => '  ',
                 'species' => 'Dragon',
@@ -296,13 +316,58 @@ class ClerkEmergencyWalkInTest extends TestCase
         $this->assertDatabaseCount('pets', 0);
     }
 
-    public function test_walk_in_owner_requires_name_and_valid_contact_number(): void
+    public function test_walk_in_owner_requires_name_email_and_valid_contact_number(): void
     {
         $this->actingAs($this->clerk())
-            ->post(route('clerk.emergency.store'), $this->petFields(['owner_type' => 'walk_in', 'walk_in_owner_phone' => 'call me']))
-            ->assertSessionHasErrors(['walk_in_owner_name', 'walk_in_owner_phone']);
+            ->post(route('clerk.emergency.store'), $this->petFields(['owner_type' => 'walk_in', 'walk_in_email' => 'not-an-email', 'walk_in_owner_phone' => 'call me']))
+            ->assertSessionHasErrors(['walk_in_first_name', 'walk_in_last_name', 'walk_in_email', 'walk_in_owner_phone']);
 
         $this->assertDatabaseCount('pets', 0);
+        $this->assertDatabaseMissing('users', ['email' => 'not-an-email']);
+    }
+
+    public function test_walk_in_email_already_on_an_account_is_refused(): void
+    {
+        $this->customer(['email' => 'maria@example.com']);
+
+        $this->actingAs($this->clerk())
+            ->post(route('clerk.emergency.store'), $this->petFields([
+                'owner_type' => 'walk_in', 'walk_in_first_name' => 'Maria', 'walk_in_last_name' => 'Cruz',
+                'walk_in_email' => ' MARIA@Example.com ', 'walk_in_owner_phone' => '09171234567',
+            ]))
+            ->assertSessionHasErrors(['walk_in_email' => 'An account already uses this email. Go back and choose "Already has an account".']);
+
+        $this->assertDatabaseCount('pets', 0);
+        $this->assertDatabaseCount('appointments', 0);
+    }
+
+    public function test_walk_in_accounts_get_unique_usernames_and_clean_default_passwords(): void
+    {
+        $this->customer(['username' => 'josecarlosdelacruz']);
+
+        $this->actingAs($this->clerk())
+            ->post(route('clerk.emergency.store'), $this->petFields([
+                'owner_type' => 'walk_in', 'walk_in_first_name' => '  josé  carlos ', 'walk_in_last_name' => 'Dela Cruz',
+                'walk_in_email' => 'jose@example.com', 'walk_in_owner_phone' => '09171234567',
+            ]))
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('newAccount.username', 'josecarlosdelacruz2')
+            ->assertSessionHas('newAccount.password', 'Jose123');
+
+        $this->assertTrue(Hash::check('Jose123', User::query()->where('email', 'jose@example.com')->value('password')));
+    }
+
+    public function test_a_failed_save_creates_no_account(): void
+    {
+        // The pet is invalid: the account must not be left behind on its own.
+        $this->actingAs($this->clerk())
+            ->post(route('clerk.emergency.store'), $this->petFields([
+                'owner_type' => 'walk_in', 'walk_in_first_name' => 'Maria', 'walk_in_last_name' => 'Cruz',
+                'walk_in_email' => 'maria@example.com', 'walk_in_owner_phone' => '09171234567', 'species' => 'Dragon',
+            ]))
+            ->assertSessionHasErrors('species');
+
+        $this->assertDatabaseMissing('users', ['email' => 'maria@example.com']);
     }
 
     public function test_existing_owner_must_be_an_active_pet_owner(): void
@@ -349,7 +414,7 @@ class ClerkEmergencyWalkInTest extends TestCase
     {
         $this->travelTo('2026-11-24 10:00:00');
         $this->actingAs($this->clerk())->post(route('clerk.emergency.store'), $this->petFields([
-            'owner_type' => 'walk_in', 'walk_in_owner_name' => 'Maria', 'walk_in_owner_phone' => '09171234567',
+            'owner_type' => 'walk_in', 'walk_in_first_name' => 'Maria', 'walk_in_last_name' => 'Cruz', 'walk_in_email' => 'maria@example.com', 'walk_in_owner_phone' => '09171234567',
         ]));
 
         $this->actingAs($this->customer())

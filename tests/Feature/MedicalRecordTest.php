@@ -120,7 +120,7 @@ class MedicalRecordTest extends TestCase
         $this->actingAs($clerk)->post(route('clerk.emergency.store'), [
             'petName' => 'Bantay', 'species' => 'Dog', 'breed' => 'Aspin',
             'notes' => 'Seizures since this morning',
-            'owner_type' => 'walk_in', 'walk_in_owner_name' => 'Maria Cruz', 'walk_in_owner_phone' => '09171234567',
+            'owner_type' => 'walk_in', 'walk_in_first_name' => 'Maria', 'walk_in_last_name' => 'Cruz', 'walk_in_email' => 'maria@example.com', 'walk_in_owner_phone' => '09171234567',
         ])->assertSessionHasNoErrors();
 
         $record = MedicalRecord::sole();
