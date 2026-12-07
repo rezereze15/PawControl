@@ -20,6 +20,7 @@ import CustomerHomeSection from './Customer/components/CustomerHomeSection';
 import CustomerAppointments from './Customer/modules/Appointments';
 import CustomerPetMedicalRecords from './Customer/modules/PetMedicalRecords';
 import OwnerHomeSection from './Owner/components/OwnerHomeSection';
+import AiChat from './Owner/components/AiChat';
 import bigpawLogo from '../imports/Bigpaw_logoname-removebg-preview.png';
 import '../../css/Dashboard.css';
 function CustomerDashboard({ username, onLogout, owner, profile, pets, customerAppointments = [], medicalRecords = [], incomingAppointment, upcomingAppointmentCount, flash }) {
@@ -160,6 +161,8 @@ function OwnerDashboard({ username, onLogout, profile, ownerHome = null, petReco
               <StaffActivity activity={staffActivity}/>
             </Deferred>)}
           {section === "settings" && <UserSettings profile={profile}/>}
+          {/* "Ask AI": floating chat about the clinic's business, on every Owner page. */}
+          <AiChat/>
     </StaffDashboardLayout>);
 }
 export default function Dashboard({ profileCompletion = null, ...props }) {

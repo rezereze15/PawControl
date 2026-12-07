@@ -11,6 +11,7 @@ import ServicesTab, { ServicesSkeleton } from "../components/sales/ServicesTab";
 import ForecastsTab from "../components/sales/ForecastsTab";
 import InsightsTab, { InsightsSkeleton } from "../components/sales/InsightsTab";
 import SmartSuggestions from "../components/sales/SmartSuggestions";
+import AiSuggestions from "../components/sales/AiSuggestions";
 
 /** The quick buttons (SalesReport::PERIODS). The Custom dates button comes after them. */
 const PERIODS = [
@@ -168,6 +169,8 @@ export default function SalesReports({ report }) {
               <div className="grid min-w-0 lg:col-span-2"><SmartSuggestions suggestions={report.suggestions} hasData={report.totals.bills > 0 || report.insights.visits > 0}/></div>
               <LatestPayments payments={report.latestPayments}/>
             </div>
+            {/* Loads on its own (Gemini), keyed to the period on screen. */}
+            <AiSuggestions report={report}/>
           </>)}
 
         {tab === "services" && (loadingPeriod ? <ServicesSkeleton/> : <ServicesTab report={report}/>)}

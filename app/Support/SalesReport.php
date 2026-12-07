@@ -10,7 +10,9 @@ use App\Models\Service;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * The clinic owner's Sales Reports, worked out from the real bills for one period
@@ -45,6 +47,14 @@ final class SalesReport
     /** How many recent payments the Overview lists. */
     public const LATEST_PAYMENTS = 5;
 
+    /** A built report is reused for this long (and only while the data is unchanged). */
+    public const CACHE_SECONDS = 60;
+
+    /** The forecasts are reused for this long (and only while the data is unchanged). */
+    public const FORECAST_CACHE_MINUTES = 10;
+
+    private const CACHE_VERSION_KEY = 'sales-report:version';
+
     /**
      * @param  string  $period  one of PERIODS, or CUSTOM with $from and $to
      * @param  string|null  $from  a custom range's first day (Y-m-d, clinic time)
@@ -55,6 +65,76 @@ final class SalesReport
     public static function build(string $period, ?CarbonInterface $now = null, ?string $from = null, ?string $to = null): array
     {
         $now = CarbonImmutable::instance($now ?? now())->setTimezone(self::timezone());
+
+        // Kept briefly, so switching periods back and forth (and the AI features, which read
+        // the same report) skip the queries. Valid for the same minute (the report runs up
+        // to "now") and the same data version (forgetCache).
+        return self::remember(
+            'sales-report:'.md5(json_encode([$period, $from, $to])),
+            self::cacheVersion().'|'.$now->format('Y-m-d H:i'),
+            self::CACHE_SECONDS,
+            fn () => self::compute($period, $now, $from, $to),
+        );
+    }
+
+    /**
+     * Cache::remember with the version and time it is valid for ($stamp) stored inside the
+     * entry instead of in its key, so each period keeps ONE entry that is overwritten in
+     * place. (Stamps in the key would leave a new file behind every minute and every
+     * change, as the file cache only deletes an expired file when it is read again.)
+     *
+     * @param  callable(): array<string, mixed>  $build
+     * @return array<string, mixed>
+     */
+    private static function remember(string $key, string $stamp, int $seconds, callable $build): array
+    {
+        $cached = Cache::get($key);
+
+        if (is_array($cached) && ($cached['stamp'] ?? null) === $stamp) {
+            return $cached['value'];
+        }
+
+        $value = $build();
+        Cache::put($key, ['stamp' => $stamp, 'value' => $value], $seconds);
+
+        return $value;
+    }
+
+    /**
+     * Makes every cached report and forecast out of date. Called whenever a model the
+     * reports read is saved or deleted (AppServiceProvider).
+     */
+    public static function forgetCache(): void
+    {
+        // After the save is committed (right away outside a transaction), so a report built
+        // meanwhile can't be cached under the new version with the old data.
+        DB::afterCommit(fn () => Cache::forever(self::CACHE_VERSION_KEY, (string) Str::uuid()));
+    }
+
+    private static function cacheVersion(): string
+    {
+        return (string) Cache::get(self::CACHE_VERSION_KEY, '0');
+    }
+
+    /**
+     * The forecasts don't depend on the chosen period, so every period shares them for a
+     * few minutes (until the data changes, see forgetCache).
+     *
+     * @return array<string, mixed>
+     */
+    private static function forecast(CarbonImmutable $now): array
+    {
+        return self::remember(
+            'sales-forecast',
+            self::cacheVersion().'|'.$now->toDateString(),
+            self::FORECAST_CACHE_MINUTES * 60,
+            fn () => SalesForecast::build($now),
+        );
+    }
+
+    /** @return array<string, mixed> the report, worked out from the database */
+    private static function compute(string $period, CarbonImmutable $now, ?string $from, ?string $to): array
+    {
         $custom = $period === self::CUSTOM ? self::customDays($from, $to, $now) : null;
 
         if ($custom !== null) {
@@ -106,7 +186,7 @@ final class SalesReport
             'latestPayments' => self::latestPayments(),
             'services' => self::services($start, $end, $paid),
             'supplies' => self::suppliesUsed($start, $end),
-            'forecast' => SalesForecast::build($now),
+            'forecast' => self::forecast($now),
             'insights' => SalesInsights::build($start, $end, $paid),
         ];
 

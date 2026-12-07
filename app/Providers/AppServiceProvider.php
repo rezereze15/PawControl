@@ -2,8 +2,16 @@
 
 namespace App\Providers;
 
+use App\Models\Appointment;
+use App\Models\Billing;
+use App\Models\BillingItem;
+use App\Models\MedicalRecord;
+use App\Models\MedicalSupply;
+use App\Models\Pet;
 use App\Models\Role;
+use App\Models\Service;
 use App\Models\User;
+use App\Support\SalesReport;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Database\Events\MigrationsEnded;
@@ -32,6 +40,13 @@ class AppServiceProvider extends ServiceProvider
 
         // Role names are cached between requests; a migration may recreate the roles table.
         Event::listen(MigrationsEnded::class, fn () => Role::forgetCachedNames());
+
+        // Sales Reports are cached briefly (SalesReport::build): any change to what they read
+        // makes the cached copies out of date, so a new payment or visit shows at once.
+        foreach ([Billing::class, BillingItem::class, MedicalRecord::class, MedicalSupply::class, Service::class, Appointment::class, Pet::class, User::class] as $model) {
+            $model::saved(fn () => SalesReport::forgetCache());
+            $model::deleted(fn () => SalesReport::forgetCache());
+        }
 
         // Record every successful sign-in (password or Google) for the admin's user list.
         Event::listen(Login::class, function (Login $event): void {

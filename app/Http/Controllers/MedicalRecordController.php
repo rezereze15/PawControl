@@ -12,6 +12,7 @@ use App\Models\MedicalSupply;
 use App\Models\Role;
 use App\Models\Service;
 use App\Services\SupabaseStorage;
+use App\Support\SalesReport;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -220,6 +221,9 @@ class MedicalRecordController extends Controller
         $record->services()->sync(collect($serviceIds)->mapWithKeys(fn (int $id) => [
             $id => ['price' => $existing[$id] ?? $prices[$id]],
         ])->all());
+
+        // Pivot rows fire no model events: the cached Sales Reports must still go stale.
+        SalesReport::forgetCache();
     }
 
     /**
@@ -266,5 +270,7 @@ class MedicalRecordController extends Controller
                 'unit_price' => $before->get($id)?->pivot->unit_price ?? $stock[$id]->unit_price,
             ],
         ])->all());
+
+        SalesReport::forgetCache();
     }
 }

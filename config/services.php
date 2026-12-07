@@ -46,6 +46,17 @@ return [
         'redirect' => env('GOOGLE_REDIRECT_URI', rtrim((string) env('APP_URL', 'http://localhost:8000'), '/').'/auth/google/callback'),
     ],
 
+    // Google Gemini (free tier from Google AI Studio) for the clinic owner's AI suggestions.
+    // Without a key the AI suggestions box says it is off; nothing else changes.
+    // GEMINI_MODEL: "gemini-flash-latest" follows Google's current Flash model.
+    'gemini' => [
+        'key' => env('GEMINI_API_KEY'),
+        'model' => env('GEMINI_MODEL', 'gemini-flash-latest'),
+        // Tried when the main model is busy (503) or over its free limit (429).
+        'fallback_model' => env('GEMINI_FALLBACK_MODEL', 'gemini-flash-lite-latest'),
+        'ca_bundle' => env('GEMINI_CA_BUNDLE', env('SUPABASE_CA_BUNDLE')),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
