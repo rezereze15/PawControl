@@ -21,9 +21,10 @@ use App\Http\Controllers\ProfileCompletionController;
 use App\Http\Controllers\UserSettingsController;
 use App\Http\Middleware\EnsurePasswordIsChanged;
 use App\Http\Middleware\EnsureProfileIsComplete;
+use App\Support\LandingPage;
 use Illuminate\Support\Facades\Route;
 
-Route::inertia('/', 'landingpage')->name('home');
+Route::get('/', fn () => LandingPage::render())->name('home');
 
 Route::middleware('guest')->group(function (): void {
     Route::get('/login', [AuthController::class, 'create'])->name('login');

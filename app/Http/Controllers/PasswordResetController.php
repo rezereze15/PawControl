@@ -6,6 +6,7 @@ use App\Mail\PasswordResetCodeMail;
 use App\Models\PasswordResetCode;
 use App\Models\User;
 use App\Support\EmailMask;
+use App\Support\LandingPage;
 use App\Support\RegistrationRules;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,7 +14,6 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
-use Inertia\Inertia;
 use Inertia\Response;
 use Throwable;
 
@@ -33,7 +33,7 @@ class PasswordResetController extends Controller
 {
     public function create(): Response
     {
-        return Inertia::render('landingpage', ['authModal' => 'forgot']);
+        return LandingPage::render(['authModal' => 'forgot']);
     }
 
     public function sendCode(Request $request): RedirectResponse
@@ -65,7 +65,7 @@ class PasswordResetController extends Controller
             return redirect()->route('password.request');
         }
 
-        return Inertia::render('landingpage', [
+        return LandingPage::render([
             'authModal' => 'forgot-code',
             'maskedEmail' => EmailMask::mask($pending['email']),
             'resendAvailableIn' => $this->resendAvailableIn($pending['sent_at']),
@@ -164,7 +164,7 @@ class PasswordResetController extends Controller
             return redirect()->route('password.request');
         }
 
-        return Inertia::render('landingpage', ['authModal' => 'reset']);
+        return LandingPage::render(['authModal' => 'reset']);
     }
 
     public function update(Request $request): RedirectResponse

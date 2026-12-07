@@ -40,9 +40,8 @@ export function codeBoxClass({ invalid = false, filled = false } = {}) {
 
 export const ui = {
     // Card
-    card: 'relative z-[1] grid min-h-[600px] overflow-hidden rounded-[28px] border border-[rgb(25_4_63/0.08)] bg-white shadow-[0_1px_2px_rgb(25_4_63/0.06),0_24px_60px_-12px_rgb(25_4_63/0.22)] max-[860px]:min-h-0 max-[860px]:grid-cols-1 max-[480px]:rounded-[22px]',
-    cardNormal: 'w-[min(100%,1060px)] grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] max-[860px]:w-[min(100%,560px)]',
-    cardWide: 'w-[min(100%,1180px)] grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] max-[860px]:w-[min(100%,620px)]',
+    // One size for every view (login, register, verify, forgot, reset) so switching never resizes the modal.
+    card: 'relative z-[1] grid min-h-[600px] w-[min(100%,1180px)] grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] overflow-hidden rounded-[28px] border border-[rgb(25_4_63/0.08)] bg-white shadow-[0_1px_2px_rgb(25_4_63/0.06),0_24px_60px_-12px_rgb(25_4_63/0.22)] max-[860px]:min-h-0 max-[860px]:w-[min(100%,620px)] max-[860px]:grid-cols-1 max-[480px]:rounded-[22px]',
 
     // Photo side
     visual: 'relative isolate min-h-full bg-[#19043f] max-[860px]:h-[200px] max-[480px]:h-[160px]',

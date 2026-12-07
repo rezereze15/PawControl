@@ -23,7 +23,7 @@ const masked = (email) => <strong className={ui.codeEmail}>{email}</strong>;
 function viewConfig(mode, step) {
     switch (mode) {
         case 'register':
-            return { ...CAT, title: 'Create account', caption: "Book visits and track your pet's health with ease.", kicker: 'Join Big Paws', heading: 'Create your account', subtitle: "Set up your account to book visits and keep your pet's health records in one place.", wide: true };
+            return { ...CAT, title: 'Create account', caption: "Book visits and track your pet's health with ease.", kicker: 'Join Big Paws', heading: 'Create your account', subtitle: "Set up your account to book visits and keep your pet's health records in one place." };
         case 'verify':
             return { ...CAT, title: 'Verify your email', caption: 'One quick step and your account is ready.', kicker: 'Almost there', heading: 'Enter verification code', subtitle: <>We sent a 6-digit code to {masked(step.maskedEmail)}. It expires in 10 minutes.</> };
         case 'forgot':
@@ -49,7 +49,27 @@ function viewConfig(mode, step) {
  * `step` carries the server props for code views: maskedEmail, resendAvailableIn, codeLength.
  * Closes on overlay click, Esc, or the ✕ button; page scroll is locked while open.
  */
-export default function AuthModal({ mode, step = {}, showFlash = true, onModeChange, onClose }) {
+// How long the card takes to fade out before the next view swaps in (matches the opacity transition).
+const FADE_MS = 180;
+
+export default function AuthModal({ mode: requestedMode, step = {}, showFlash = true, onModeChange, onClose }) {
+    // Switching views: fade the card out, swap the view while it's invisible (so the size
+    // change isn't seen), then fade it back in. `mode` is the view currently on screen.
+    const [mode, setMode] = useState(requestedMode);
+    const [fading, setFading] = useState(false);
+    useEffect(() => {
+        if (requestedMode === mode) {
+            setFading(false);
+            return;
+        }
+        setFading(true);
+        const timer = setTimeout(() => {
+            setMode(requestedMode);
+            setFading(false);
+        }, FADE_MS);
+        return () => clearTimeout(timer);
+    }, [requestedMode]);
+
     const view = viewConfig(mode, step);
     const dialog = useRef(null);
     const card = useRef(null);
@@ -138,7 +158,7 @@ export default function AuthModal({ mode, step = {}, showFlash = true, onModeCha
       <div className="fixed inset-0 overflow-y-auto overscroll-contain" onPointerDown={onOverlayPointerDown} onClick={onOverlayClick}>
         <div className="flex min-h-full items-center justify-center p-4 sm:p-6 lg:p-10">
           <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby="signin-title" className="flex w-full justify-center">
-            <AuthCard ref={card} {...view} onClose={onClose} onBack={onBack} className="origin-center transition-[opacity,scale,translate] duration-[260ms] ease-[cubic-bezier(0.23,1,0.32,1)] starting:translate-y-2 starting:scale-[0.96] starting:opacity-0 motion-reduce:starting:translate-y-0 motion-reduce:starting:scale-100">
+            <AuthCard ref={card} {...view} onClose={onClose} onBack={onBack} className={`${fading ? 'opacity-0' : ''} origin-center transition-[opacity,scale,translate] duration-[260ms] ease-[cubic-bezier(0.23,1,0.32,1)] starting:translate-y-2 starting:scale-[0.96] starting:opacity-0 motion-reduce:starting:translate-y-0 motion-reduce:starting:scale-100`}>
               <Fragment key={mode}>{content}</Fragment>
             </AuthCard>
           </div>

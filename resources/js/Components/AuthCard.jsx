@@ -9,8 +9,8 @@ import logoBadge from '../imports/BIGPAW_LOGO-removebg-preview.png';
  * Pass `onClose` to show a ✕ button in the top-right corner, and `onBack` to show a
  * "← Back" button above the heading (modal step views).
  */
-export default function AuthCard({ ref, image, imageAlt, eyebrow = 'Big Paws Animal Clinic', caption, kicker, heading, subtitle, wide = false, className = '', onClose, onBack, children }) {
-    return (<section ref={ref} className={cx(ui.card, wide ? ui.cardWide : ui.cardNormal, className)} aria-labelledby="signin-title">
+export default function AuthCard({ ref, image, imageAlt, eyebrow = 'Big Paws Animal Clinic', caption, kicker, heading, subtitle, className = '', onClose, onBack, children }) {
+    return (<section ref={ref} className={cx(ui.card, className)} aria-labelledby="signin-title">
       {onClose && (<button type="button" onClick={onClose} aria-label="Close" className="absolute top-3.5 right-3.5 z-10 grid size-10 cursor-pointer place-items-center rounded-full border border-[rgb(25_4_63/0.08)] bg-white/90 text-[#19043f] shadow-[0_4px_12px_rgb(25_4_63/0.18)] backdrop-blur-[6px] transition-[background-color,scale] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-white active:scale-[0.94] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#ffbb50] motion-reduce:active:scale-100">
           <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
             <path d="M5 5l10 10M15 5 5 15" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"/>
