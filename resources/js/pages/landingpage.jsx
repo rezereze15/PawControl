@@ -1,7 +1,8 @@
 import FeatureItem from '@/pages/Public/components/FeatureItem';
 import ProcessStep from '@/pages/Public/components/ProcessStep';
+import ServicesCarousel from '@/pages/Public/components/ServicesCarousel';
 import ServicesMenu from '@/pages/Public/components/ServicesMenu';
-import { SERVICES } from '@/pages/Public/services';
+import { enableSmoothAnchorLinks } from '@/pages/Public/smoothScroll';
 import { Link, router, usePage } from '@inertiajs/react';
 import { useCallback, useEffect, useState } from 'react';
 import AuthModal, { AUTH_VIEWS } from '@/Components/AuthModal';
@@ -58,7 +59,7 @@ function initialAuthMode(authModal) {
     return QUERY_VIEWS.includes(queryView()) ? queryView() : null;
 }
 
-export default function App({ authModal = null, maskedEmail, resendAvailableIn, codeLength }) {
+export default function App({ services = [], authModal = null, maskedEmail, resendAvailableIn, codeLength }) {
     const { auth } = usePage().props;
     const isGuest = !auth?.user;
     // Auth modal view (null = closed). See AuthModal for the views.
@@ -66,6 +67,13 @@ export default function App({ authModal = null, maskedEmail, resendAvailableIn, 
     // Show the server's flash message ("Password updated…", "A new code…") only in the view
     // the server opened, not after the user switches views on the client.
     const [showFlash, setShowFlash] = useState(true);
+    // The service picked in the header dropdown or the footer: the carousel slides it to the
+    // centre. `at` makes picking the same service again count as a new pick.
+    const [pickedService, setPickedService] = useState(null);
+    const showService = (name) => setPickedService({ name, at: Date.now() });
+
+    // In-page links (header, dropdown, hero, footer) glide to their section instead of jumping.
+    useEffect(() => enableSmoothAnchorLinks(), []);
 
     const switchView = useCallback((mode) => {
         setAuthMode(mode);
@@ -139,7 +147,7 @@ export default function App({ authModal = null, maskedEmail, resendAvailableIn, 
           <ul className="absolute left-1/2 flex -translate-x-1/2 list-none gap-[34px] max-[640px]:hidden">
             <li><a href="#" className={NAV_LINK}>Home</a></li>
             <li><a href="#about" className={NAV_LINK}>About Us</a></li>
-            <ServicesMenu />
+            <ServicesMenu services={services} onSelect={showService} />
             <li><a href="#how-it-works" className={NAV_LINK}>How it works</a></li>
           </ul>
           <a href="/login" className={BOOK_NOW} onClick={openAuth('login')}>Book now</a>
@@ -210,22 +218,12 @@ export default function App({ authModal = null, maskedEmail, resendAvailableIn, 
       </div>
 
       {/* SERVICES: on the shared glow background, which is light lavender down here, so the white cards stand out.
-          scroll-mt: land below the sticky header, like #how-it-works. */}
-      <section id="services" className="relative scroll-mt-[98px] px-[38px] pt-4 pb-20 text-center max-[900px]:scroll-mt-[84px] max-[640px]:px-5 max-[640px]:pb-[54px]">
-        <div className="mx-auto max-w-[1200px]">
-          <p className="mb-3.5 text-[26px] font-bold tracking-[0.02em] text-[#45199a]">Services</p>
-          <h2 className="mb-[46px] text-[38px] font-extrabold text-[#111827] max-[640px]:mb-[30px] max-[640px]:text-[29px]">Care for every situation</h2>
-          <ul className="grid list-none grid-cols-3 gap-6 text-left max-[900px]:grid-cols-2 max-[640px]:grid-cols-1 max-[640px]:gap-4">
-            {SERVICES.map((service) => (<li key={service.name} className="group flex flex-col gap-3 rounded-[22px] border border-[rgb(25_4_63/0.06)] bg-white p-7 shadow-[0_1px_2px_rgb(25_4_63/0.05),0_18px_40px_-20px_rgb(25_4_63/0.25)] transition-[box-shadow,border-color,background-color] duration-[250ms] ease-out hover:border-[rgb(25_4_63/0.2)] hover:bg-[#faf7ff] hover:shadow-[0_1px_2px_rgb(25_4_63/0.05),0_18px_40px_-20px_rgb(25_4_63/0.25),0_0_0_2px_rgb(25_4_63/0.08),0_0_36px_2px_rgb(25_4_63/0.15)] max-[640px]:p-6">
-                {/* Icon tiles alternate lavender / gold, like the features card. */}
-                <div className="flex size-14 items-center justify-center rounded-2xl bg-[#EDE9F8] group-even:bg-[#FEF3C7]">
-                  <img src={pawLogo} alt="" className="size-8 object-contain"/>
-                </div>
-                <h3 className="text-[22px] leading-[1.3] font-bold text-[#111827]">{service.name}</h3>
-                <p className="text-[16px] leading-normal text-[#333]">{service.description}</p>
-              </li>))}
-          </ul>
-        </div>
+          scroll-mt: land below the sticky header, like #how-it-works.
+          Same width as How it Works: max-w-[1600px] with the same side padding. */}
+      <section id="services" className="relative mx-auto max-w-[1600px] scroll-mt-[98px] px-[38px] pt-4 pb-20 text-center max-[900px]:scroll-mt-[84px] max-[640px]:px-5 max-[640px]:pb-[54px]">
+        <p className="mb-3.5 text-[26px] font-bold tracking-[0.02em] text-[#45199a]">Services</p>
+        <h2 className="mb-[46px] text-[38px] font-extrabold text-[#111827] max-[640px]:mb-[30px] max-[640px]:text-[29px]">Care for every situation</h2>
+        <ServicesCarousel services={services} icon={pawLogo} picked={pickedService}/>
       </section>
 
       {/* ABOUT US: last section before the footer. Centred like the other sections; the highlights
@@ -267,7 +265,7 @@ export default function App({ authModal = null, maskedEmail, resendAvailableIn, 
             <ul className="flex list-none flex-col gap-2">
               <li><a href="#" className={FOOTER_LINK}>Home</a></li>
               <li><a href="#about" className={FOOTER_LINK}>About Us</a></li>
-              <li><a href="#" className={FOOTER_LINK}>Services</a></li>
+              <li><a href="#services" className={FOOTER_LINK}>Services</a></li>
               <li><a href="#how-it-works" className={FOOTER_LINK}>How it Works</a></li>
               <li><a href="#" className={FOOTER_LINK}>Contacts</a></li>
             </ul>
@@ -275,7 +273,7 @@ export default function App({ authModal = null, maskedEmail, resendAvailableIn, 
           <div>
             <h4 className="mb-4 text-[1rem] font-bold">Services</h4>
             <ul className="flex list-none flex-col gap-2">
-              {SERVICES.map((service) => (<li key={service.name}><a href="#services" className={FOOTER_LINK}>{service.name}</a></li>))}
+              {services.map((service) => (<li key={service.name}><a href="#services" onClick={() => showService(service.name)} className={FOOTER_LINK}>{service.name}</a></li>))}
             </ul>
           </div>
           <div>

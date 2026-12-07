@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Mail\RegistrationVerificationCode;
 use App\Models\PendingRegistration;
 use App\Models\User;
+use App\Support\LandingPage;
 use App\Support\RegistrationRules;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,7 +15,6 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rules\Password;
-use Inertia\Inertia;
 use Inertia\Response;
 use Throwable;
 
@@ -32,7 +32,7 @@ class AuthController extends Controller
             return redirect()->route('dashboard');
         }
 
-        return Inertia::render('landingpage', ['authModal' => 'login']);
+        return LandingPage::render(['authModal' => 'login']);
     }
 
     /** GET /register. Same idea: the landing page with the register modal open. */
@@ -42,7 +42,7 @@ class AuthController extends Controller
             return redirect()->route('dashboard');
         }
 
-        return Inertia::render('landingpage', ['authModal' => 'register']);
+        return LandingPage::render(['authModal' => 'register']);
     }
 
     public function register(Request $request): RedirectResponse
@@ -108,7 +108,7 @@ class AuthController extends Controller
         }
 
         // Shown as the "verify" view of the auth modal on the landing page (URL stays /register/verify).
-        return Inertia::render('landingpage', [
+        return LandingPage::render([
             'authModal' => 'verify',
             'maskedEmail' => $pending->maskedEmail(),
             'resendAvailableIn' => $pending->resendAvailableIn(),
