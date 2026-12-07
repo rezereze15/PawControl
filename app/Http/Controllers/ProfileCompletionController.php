@@ -25,6 +25,8 @@ class ProfileCompletionController extends Controller
             ...RegistrationRules::name(),
             ...RegistrationRules::username($user->id),
             ...RegistrationRules::contact(),
+            // Overrides contact()'s loose phone rule: the popup always sends +639XXXXXXXXX.
+            ...RegistrationRules::mobilePhone(),
             ...RegistrationRules::terms(),
         ], RegistrationRules::messages());
 

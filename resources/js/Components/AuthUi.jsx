@@ -58,9 +58,19 @@ export const phonePrefixPad = 'pl-[4.5rem]';
 export const PHONE_DIGITS = 10;
 
 /**
- * Runs on every keystroke / paste and keeps just the digits after "+63":
- *  - letters, spaces, dashes and "+" are ignored
- *  - a typed leading 0 is removed right away (the +63 in front replaces it)
+ * WHILE TYPING: digits only, so letters, spaces, dashes and "+" are ignored.
+ * The familiar "09…" is allowed (up to 11 digits), and so is a pasted "63…" (up to 12);
+ * otherwise it stops at 10. cleanPhoneDigits() tidies it when the user leaves the box.
+ */
+export function typingPhoneDigits(value) {
+    const digits = String(value ?? '').replace(/\D/g, '');
+    const max = digits.startsWith('0') ? PHONE_DIGITS + 1 : digits.startsWith('63') ? PHONE_DIGITS + 2 : PHONE_DIGITS;
+    return digits.slice(0, max);
+}
+
+/**
+ * WHEN DONE (leaving the box, or submitting): just the digits after "+63".
+ *  - "0912…" → "912…" (the 0 is replaced by the +63 shown in front)
  *  - a pasted "+63 912 345 6789" → "9123456789"
  *  - never more than 10 digits
  */

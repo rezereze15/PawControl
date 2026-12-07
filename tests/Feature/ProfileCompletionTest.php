@@ -33,7 +33,7 @@ class ProfileCompletionTest extends TestCase
             'middle_name' => 'Marie',
             'last_name' => 'Doe',
             'username' => 'janedoe',
-            'phone' => '09171234567',
+            'phone' => '+639171234567',
             'address' => '123 Main St',
             'terms' => true,
         ], $overrides);
@@ -106,7 +106,7 @@ class ProfileCompletionTest extends TestCase
         $this->assertFalse($user->needs_profile_completion);
         $this->assertSame('Jane Marie Doe', $user->name);
         $this->assertSame('janedoe', $user->username);
-        $this->assertSame('09171234567', $user->phone);
+        $this->assertSame('+639171234567', $user->phone);
         $this->assertSame('123 Main St', $user->address);
         $this->assertSame('jane@gmail.com', $user->email); // email is never editable here
         $this->assertNotNull($user->terms_accepted_at);
@@ -117,6 +117,23 @@ class ProfileCompletionTest extends TestCase
             ->assertInertia(fn ($page) => $page->missing('profileCompletion')->has('pets'));
 
         $this->actingAs($user)->getJson(route('appointments.availability'))->assertStatus(422); // reaches the controller now
+    }
+
+    public function test_saving_is_rejected_when_phone_is_not_a_ph_mobile_number(): void
+    {
+        $user = $this->googleSignup();
+
+        // Too short, missing +63, old 09… format, letters, not starting with 9.
+        foreach (['+63912', '9171234567', '09171234567', '+63917abc4567', '+638171234567'] as $phone) {
+            $this->actingAs($user)
+                ->from(route('dashboard'))
+                ->post(route('profile.complete'), $this->validForm(['phone' => $phone]))
+                ->assertSessionHasErrors(['phone' => 'Enter a valid PH mobile number, e.g. +63 912 345 6789.']);
+        }
+
+        $user->refresh();
+        $this->assertTrue($user->needs_profile_completion);
+        $this->assertNull($user->phone);
     }
 
     public function test_saving_is_rejected_when_terms_are_not_accepted(): void

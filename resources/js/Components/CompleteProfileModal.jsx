@@ -1,6 +1,6 @@
 import { router, useForm } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
-import { Field, FloatingNote, SubmitButton } from '@/Components/AuthUi';
+import { Field, FloatingNote, PhonePrefix, SubmitButton, cleanPhoneDigits, phonePrefixPad, typingPhoneDigits, withPhonePrefix } from '@/Components/AuthUi';
 import LegalModal from '@/Components/LegalModal';
 import { cx, inputClass, ui } from '@/Components/authStyles';
 
@@ -44,14 +44,16 @@ export default function CompleteProfileModal({ email, firstName = '', middleName
 
     function submit(event) {
         event.preventDefault();
+        // The box shows a fixed "+63", so send the full number, e.g. "+639123456789".
+        form.transform((data) => ({ ...data, phone: withPhonePrefix(data.phone) }));
         form.post('/profile/complete', { preserveScroll: true });
     }
 
     // Same input wiring as RegisterForm: value binding, error state and a11y.
-    const bind = (field, id) => ({
+    const bind = (field, id, extraClass = '') => ({
         id,
         name: field,
-        className: inputClass(Boolean(form.errors[field])),
+        className: inputClass(Boolean(form.errors[field]), extraClass),
         value: form.data[field],
         onChange: (event) => {
             form.setData(field, event.target.value);
@@ -107,7 +109,12 @@ export default function CompleteProfileModal({ email, firstName = '', middleName
               <input type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="Choose a username" required autoFocus {...bind('username', 'profile-username')}/>
             </Field>
             <Field id="profile-phone" label="Contact number" required error={form.errors.phone}>
-              <input type="tel" autoComplete="tel" inputMode="tel" placeholder="Your phone number" required {...bind('phone', 'profile-phone')}/>
+              {/* Same box as the register form: fixed "+63", digits only, "09…" allowed while typing; the 0 is removed when the user leaves the box. */}
+              <PhonePrefix/>
+              <input type="tel" autoComplete="tel-national" inputMode="numeric" placeholder="912 345 6789" required aria-label="Contact number, after +63" {...bind('phone', 'profile-phone', phonePrefixPad)} onChange={(event) => {
+                  form.setData('phone', typingPhoneDigits(event.target.value));
+                  if (form.errors.phone) form.clearErrors('phone');
+              }} onBlur={() => form.setData('phone', cleanPhoneDigits(form.data.phone))}/>
             </Field>
           </div>
 

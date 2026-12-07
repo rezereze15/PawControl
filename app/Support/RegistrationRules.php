@@ -39,10 +39,9 @@ final class RegistrationRules
     }
 
     /**
-     * Stricter phone rule for the register form, whose box shows a fixed "+63"
-     * (resources/js/Components/RegisterForm.jsx): "+63", then 9, then 9 more digits,
-     * e.g. +639123456789. Not used by the Google profile popup or the admin user form yet,
-     * because those still accept numbers like 0917…
+     * Stricter phone rule for the forms whose box shows a fixed "+63" (RegisterForm.jsx and
+     * the Google CompleteProfileModal.jsx): "+63", then 9, then 9 more digits,
+     * e.g. +639123456789. Not used by the admin user form yet, which still accepts 0917…
      *
      * @return array<string, array<int, mixed>>
      */
