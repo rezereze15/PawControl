@@ -47,7 +47,7 @@ PawControl was developed by **Group VALZ** as an academic PBL1 capstone project 
 - [Aaron John Balaba](https://github.com/aaron23balaba)
 - [Zion Andrew Siason](https://github.com/Zayunnn)
 - [Vincent Sola](https://github.com/rezereze15)
-- [Angelus Lean Trias](https://github.com/Zayunnn)
+- [Lean Angelus Trias](https://github.com/Leannnnnnnnn)
 
 ---
 
