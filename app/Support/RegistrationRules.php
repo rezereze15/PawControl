@@ -38,6 +38,21 @@ final class RegistrationRules
         ];
     }
 
+    /**
+     * Stricter phone rule for the register form, whose box shows a fixed "+63"
+     * (resources/js/Components/RegisterForm.jsx): "+63", then 9, then 9 more digits,
+     * e.g. +639123456789. Not used by the Google profile popup or the admin user form yet,
+     * because those still accept numbers like 0917…
+     *
+     * @return array<string, array<int, mixed>>
+     */
+    public static function mobilePhone(): array
+    {
+        return [
+            'phone' => ['required', 'string', 'regex:/^\+639\d{9}$/'],
+        ];
+    }
+
     /** @return array<string, array<int, mixed>> */
     public static function email(): array
     {
@@ -86,6 +101,7 @@ final class RegistrationRules
         return [
             'terms.accepted' => 'You must accept the Terms and Conditions and Privacy Policy to sign up.',
             'password.regex' => 'The password must contain at least one capital letter.',
+            'phone.regex' => 'Enter a valid PH mobile number, e.g. +63 912 345 6789.',
         ];
     }
 

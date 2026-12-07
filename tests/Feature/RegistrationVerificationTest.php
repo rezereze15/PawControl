@@ -23,7 +23,7 @@ class RegistrationVerificationTest extends TestCase
             'username' => 'janedoe',
             'address' => '123 Main St',
             'email' => 'jane@gmail.com',
-            'phone' => '09171234567',
+            'phone' => '+639171234567',
             'password' => 'Password1!',
             'password_confirmation' => 'Password1!',
             'terms' => true,
@@ -165,6 +165,22 @@ class RegistrationVerificationTest extends TestCase
             ->post('/register', $data)
             ->assertRedirect('/register')
             ->assertSessionHasErrors('terms');
+
+        $this->assertDatabaseCount('pending_registrations', 0);
+        Mail::assertNothingSent();
+    }
+
+    public function test_register_is_rejected_when_phone_is_not_a_ph_mobile_number(): void
+    {
+        Mail::fake();
+
+        // Too short, missing +63, old 09… format, letters, not starting with 9.
+        foreach (['+63912', '9171234567', '09171234567', '+63917abc4567', '+638171234567'] as $phone) {
+            $this->from('/register')
+                ->post('/register', $this->registrationData(['phone' => $phone]))
+                ->assertRedirect('/register')
+                ->assertSessionHasErrors(['phone' => 'Enter a valid PH mobile number, e.g. +63 912 345 6789.']);
+        }
 
         $this->assertDatabaseCount('pending_registrations', 0);
         Mail::assertNothingSent();

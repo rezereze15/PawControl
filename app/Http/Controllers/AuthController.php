@@ -51,6 +51,8 @@ class AuthController extends Controller
             ...RegistrationRules::name(),
             ...RegistrationRules::username(),
             ...RegistrationRules::contact(),
+            // Overrides contact()'s loose phone rule: the register form always sends +639XXXXXXXXX.
+            ...RegistrationRules::mobilePhone(),
             ...RegistrationRules::email(),
             ...RegistrationRules::password(),
             ...RegistrationRules::terms(),
