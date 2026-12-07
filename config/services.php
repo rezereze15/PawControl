@@ -51,6 +51,9 @@ return [
     // GEMINI_MODEL: "gemini-flash-latest" follows Google's current Flash model.
     'gemini' => [
         'key' => env('GEMINI_API_KEY'),
+        // Optional: a separate key (from another Google account or project) for the
+        // customers' FAQ chat, so it has its own free daily limit. Empty = use GEMINI_API_KEY.
+        'customer_key' => env('GEMINI_CUSTOMER_API_KEY'),
         'model' => env('GEMINI_MODEL', 'gemini-flash-latest'),
         // Tried when the main model is busy (503) or over its free limit (429).
         'fallback_model' => env('GEMINI_FALLBACK_MODEL', 'gemini-flash-lite-latest'),

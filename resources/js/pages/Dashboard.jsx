@@ -21,6 +21,7 @@ import CustomerAppointments from './Customer/modules/Appointments';
 import CustomerPetMedicalRecords from './Customer/modules/PetMedicalRecords';
 import OwnerHomeSection from './Owner/components/OwnerHomeSection';
 import AiChat from './Owner/components/AiChat';
+import FaqChat from './Customer/components/FaqChat';
 import bigpawLogo from '../imports/Bigpaw_logoname-removebg-preview.png';
 import '../../css/Dashboard.css';
 function CustomerDashboard({ username, onLogout, owner, profile, pets, customerAppointments = [], medicalRecords = [], incomingAppointment, upcomingAppointmentCount, flash }) {
@@ -84,6 +85,8 @@ function CustomerDashboard({ username, onLogout, owner, profile, pets, customerA
               {section === "appointments" && <CustomerAppointments appointments={customerAppointments} onBookAppointment={() => setBooking(true)}/>}
               {section === "settings" && <UserSettings profile={profile}/>}
             </>)}
+        {/* FAQ chat: common questions about the clinic and booking, on every Customer page. */}
+        <FaqChat/>
     </CustomerDashboardLayout>);
 }
 /** Shown while a deferred section (loaded after the page appears) is still on its way. */

@@ -7,6 +7,7 @@ use App\Http\Controllers\AppointmentController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\ClerkEmergencyController;
+use App\Http\Controllers\CustomerFaqChatController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GoogleAuthController;
 use App\Http\Controllers\MedicalRecordAmendmentController;
@@ -153,6 +154,11 @@ Route::middleware(['auth', 'auth.session', EnsurePasswordIsChanged::class, Ensur
     Route::post('/owner/ai-chat', [OwnerAiChatController::class, 'store'])
         ->middleware(['role:owner', 'throttle:15,1'])
         ->name('owner.ai-chat');
+
+    // Customers: the FAQ chat (Google Gemini; answers from resources/ai/customer-faq.md).
+    Route::post('/customer/faq-chat', [CustomerFaqChatController::class, 'store'])
+        ->middleware(['role:customer', 'throttle:10,1'])
+        ->name('customer.faq-chat');
 
     // Pets
     Route::post('/pets', [PetController::class, 'store'])->name('pets.store');

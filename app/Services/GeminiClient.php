@@ -22,9 +22,27 @@ class GeminiClient
     /** Wait before retrying a busy (503) model, in milliseconds. */
     public const RETRY_MS = 1500;
 
+    /** @param  string|null  $key  an API key other than the main one (null: GEMINI_API_KEY) */
+    public function __construct(private readonly ?string $key = null) {}
+
+    /**
+     * The client for customer-facing features (the FAQ chat): their own key
+     * (GEMINI_CUSTOMER_API_KEY), so customers can't use up the owner's free daily limit.
+     * Without one, they share the main key.
+     */
+    public static function forCustomers(): self
+    {
+        return new self(config('services.gemini.customer_key') ?: null);
+    }
+
     public function configured(): bool
     {
-        return filled(config('services.gemini.key'));
+        return filled($this->apiKey());
+    }
+
+    private function apiKey(): ?string
+    {
+        return $this->key ?? config('services.gemini.key');
     }
 
     /**
@@ -98,7 +116,7 @@ class GeminiClient
 
         $request = Http::timeout(30)
             ->acceptJson()
-            ->withHeaders(['x-goog-api-key' => (string) config('services.gemini.key')]);
+            ->withHeaders(['x-goog-api-key' => (string) $this->apiKey()]);
 
         if ($caBundle = config('services.gemini.ca_bundle')) {
             $request = $request->withOptions(['verify' => $caBundle]);
