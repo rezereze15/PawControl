@@ -132,11 +132,15 @@ function rangeBounds(rangeId, today = clinicToday()) {
 // ─── Stat tiles (same look as the admin Home cards) ───────────────────────────
 
 function StatTile({ icon, label, value }) {
-    return (<div className="bg-white rounded-2xl p-6 flex items-start gap-4 shadow-sm">
-      <div className="bg-gray-100 rounded-xl p-3 flex-shrink-0">{icon}</div>
-      <div className="min-w-0">
+    const text = String(value);
+    return (<div className="bg-white rounded-2xl p-6 flex items-stretch gap-4 shadow-sm">
+      <div className="bg-gray-100 rounded-xl p-3 flex-shrink-0 self-start">{icon}</div>
+      {/* @container: the number's size below is measured against this box's width (cqi). */}
+      <div className="@container min-w-0 flex-1 flex flex-col">
         <p className="text-sm text-gray-500 font-medium">{label}</p>
-        <p className="text-4xl font-extrabold text-[#1a0a3c] break-words">{value}</p>
+        {/* Always one line: big (text-4xl) when it fits, smaller for long amounts like ₱45,619.13.
+            mt-auto keeps it at the tile's bottom, so all numbers line up even when a label wraps. */}
+        <p className="mt-auto whitespace-nowrap font-extrabold leading-tight text-[#1a0a3c]" style={{ fontSize: `min(2.25rem, ${(100 / (0.62 * Math.max(text.length, 1))).toFixed(2)}cqi)` }}>{text}</p>
       </div>
     </div>);
 }

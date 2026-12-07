@@ -45,7 +45,7 @@ function NumberCell({ value, editing, onChange, money }) {
  * visit). The clerk can adjust it, then "Mark as Paid" saves the receipt as shown and
  * settles it. Paid receipts are read-only.
  *
- * `readOnly`: the pet owner's view (Payment History). Only Print / Export PDF; no Edit,
+ * `readOnly`: the pet owner's view (Payment History). View only: no Edit, Print / Export PDF,
  * "Others" lines, reference number box or Mark as Paid, even while the bill is unpaid.
  */
 export default function BillingReceiptModal({ bill, onClose, readOnly = false }) {
@@ -128,9 +128,12 @@ export default function BillingReceiptModal({ bill, onClose, readOnly = false })
             {!locked && (<button type="button" onClick={() => setEditing((on) => !on)} aria-pressed={isEditing} className={`${headerButton} ${isEditing ? 'bg-paw-blue-soft' : ''}`}>
                 {isEditing ? 'Done' : 'Edit'}
               </button>)}
-            <button type="button" onClick={print} className={headerButton}>Print</button>
-            {/* No PDF library yet: the browser print dialog's "Save as PDF" produces the file. */}
-            <button type="button" onClick={print} title="Choose “Save as PDF” in the print dialog" className={headerButton}>Export PDF</button>
+            {/* Clerk only: the pet owner's read-only view has no Print / Export PDF. */}
+            {!readOnly && (<>
+              <button type="button" onClick={print} className={headerButton}>Print</button>
+              {/* No PDF library yet: the browser print dialog's "Save as PDF" produces the file. */}
+              <button type="button" onClick={print} title="Choose “Save as PDF” in the print dialog" className={headerButton}>Export PDF</button>
+            </>)}
             <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-1.5 text-gray-400 transition hover:bg-gray-100 hover:text-gray-600">
               <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                 <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round"/>
