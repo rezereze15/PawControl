@@ -12,6 +12,19 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * One delivery of a medical supply: how many came in, how many are left, and when they expire.
  * Only App\Support\SupplyStock changes the amounts, and it writes each change to the stock history.
+ *
+ * @property int $id
+ * @property int $medical_supply_id
+ * @property string|null $lot_number from the supplier's label
+ * @property int $quantity_received
+ * @property int $quantity_left
+ * @property CarbonImmutable|null $expires_on null: doesn't expire, or not known (opening stock)
+ * @property CarbonImmutable $received_on
+ * @property string|null $notes
+ * @property bool $is_opening_stock the stock count from before batches existed
+ * @property CarbonImmutable|null $disposed_at
+ * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
  */
 class MedicalSupplyBatch extends Model
 {
@@ -54,7 +67,11 @@ class MedicalSupplyBatch extends Model
         return CarbonImmutable::now(config('app.clinic_timezone', 'Asia/Manila'))->startOfDay();
     }
 
-    /** Batches whose items count as stock: not disposed, something left, and not past the expiration date. */
+    /**
+     * Batches whose items count as stock: not disposed, something left, and not past the expiration date.
+     *
+     * @param  Builder<MedicalSupplyBatch>  $query
+     */
     #[Scope]
     protected function usable(Builder $query): void
     {
@@ -64,7 +81,11 @@ class MedicalSupplyBatch extends Model
                 ->orWhere('expires_on', '>=', self::clinicToday()->toDateString()));
     }
 
-    /** Past their expiration date with items still on the shelf: waiting to be disposed of. */
+    /**
+     * Past their expiration date with items still on the shelf: waiting to be disposed of.
+     *
+     * @param  Builder<MedicalSupplyBatch>  $query
+     */
     #[Scope]
     protected function expired(Builder $query): void
     {
@@ -73,7 +94,11 @@ class MedicalSupplyBatch extends Model
             ->where('expires_on', '<', self::clinicToday()->toDateString());
     }
 
-    /** First Expired, First Out: the batch that expires first, then ones with no date, oldest delivery first. */
+    /**
+     * First Expired, First Out: the batch that expires first, then ones with no date, oldest delivery first.
+     *
+     * @param  Builder<MedicalSupplyBatch>  $query
+     */
     #[Scope]
     protected function firstToExpireFirst(Builder $query): void
     {
@@ -117,11 +142,13 @@ class MedicalSupplyBatch extends Model
         return $this->lot_number ?? ($this->is_opening_stock ? 'Opening stock' : 'Batch #'.$this->id);
     }
 
+    /** @return BelongsTo<MedicalSupply, $this> */
     public function supply(): BelongsTo
     {
         return $this->belongsTo(MedicalSupply::class, 'medical_supply_id');
     }
 
+    /** @return HasMany<SupplyStockMovement, $this> */
     public function movements(): HasMany
     {
         return $this->hasMany(SupplyStockMovement::class, 'medical_supply_batch_id');

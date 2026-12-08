@@ -68,16 +68,19 @@ class SupplyStockMovement extends Model
         static::deleting(fn () => throw new LogicException('Stock history lines cannot be deleted.'));
     }
 
+    /** @return BelongsTo<MedicalSupplyBatch, $this> */
     public function batch(): BelongsTo
     {
         return $this->belongsTo(MedicalSupplyBatch::class, 'medical_supply_batch_id');
     }
 
+    /** @return BelongsTo<User, $this> null: done by the system (e.g. the migration) */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /** @return BelongsTo<MedicalRecord, $this> */
     public function medicalRecord(): BelongsTo
     {
         return $this->belongsTo(MedicalRecord::class);

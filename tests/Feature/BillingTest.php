@@ -6,7 +6,6 @@ use App\Mail\BillingReceiptMail;
 use App\Models\Appointment;
 use App\Models\Billing;
 use App\Models\MedicalRecord;
-use App\Models\MedicalSupply;
 use App\Models\Pet;
 use App\Models\Service;
 use App\Models\User;

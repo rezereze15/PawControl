@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\MedicalSupplyBatch;
 use App\Models\SupplyStockMovement;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -26,6 +27,7 @@ class SupplyAdjustmentRequest extends FormRequest
         $this->merge(['note' => trim((string) $this->input('note'))]);
     }
 
+    /** @return array<string, mixed> */
     public function rules(): array
     {
         return [
@@ -44,7 +46,11 @@ class SupplyAdjustmentRequest extends FormRequest
         ];
     }
 
-    /** Checks that need the batch: what's left in it now. */
+    /**
+     * Checks that need the batch: what's left in it now.
+     *
+     * @return list<Closure(Validator): void>
+     */
     public function after(): array
     {
         return [function (Validator $validator): void {

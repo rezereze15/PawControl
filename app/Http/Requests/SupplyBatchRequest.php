@@ -22,6 +22,7 @@ class SupplyBatchRequest extends FormRequest
         $this->merge(self::cleaned($this->all()));
     }
 
+    /** @return array<string, mixed> */
     public function rules(): array
     {
         $supply = $this->route('supply');
@@ -41,6 +42,36 @@ class SupplyBatchRequest extends FormRequest
         $supply = $this->route('supply');
 
         return self::batchMessages($supply instanceof MedicalSupply ? $supply->category : null);
+    }
+
+    /**
+     * The new batch, ready for SupplyStock::receive().
+     *
+     * @return array{quantity: int, expires_on: ?string, received_on: string, lot_number: ?string, notes: ?string}
+     */
+    public function newBatch(): array
+    {
+        return self::toBatch($this->validated());
+    }
+
+    /**
+     * Turns validated batch fields into what SupplyStock::receive() takes: the form sends the
+     * quantity as text ("12"), and the rules have already checked it is a whole number.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array{quantity: int, expires_on: ?string, received_on: string, lot_number: ?string, notes: ?string}
+     */
+    public static function toBatch(array $validated, string $prefix = ''): array
+    {
+        $text = fn (string $field): ?string => is_string($validated[$prefix.$field] ?? null) ? $validated[$prefix.$field] : null;
+
+        return [
+            'quantity' => (int) $validated[$prefix.'quantity'],
+            'expires_on' => $text('expires_on'),
+            'received_on' => $text('received_on') ?? MedicalSupplyBatch::clinicToday()->toDateString(),
+            'lot_number' => $text('lot_number'),
+            'notes' => $text('notes'),
+        ];
     }
 
     /**

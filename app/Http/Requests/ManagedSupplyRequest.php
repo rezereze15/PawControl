@@ -87,16 +87,17 @@ class ManagedSupplyRequest extends FormRequest
         return $this->safe()->only(self::SUPPLY_FIELDS);
     }
 
-    /** @return array<string, mixed>|null the first batch, without the batch_ prefix, if one was added */
+    /**
+     * The first batch, without the batch_ prefix, if one was added.
+     *
+     * @return array{quantity: int, expires_on: ?string, received_on: string, lot_number: ?string, notes: ?string}|null
+     */
     public function firstBatch(): ?array
     {
         if (! $this->boolean('first_batch')) {
             return null;
         }
 
-        return collect($this->validated())
-            ->filter(fn (mixed $value, string $key) => str_starts_with($key, 'batch_'))
-            ->mapWithKeys(fn (mixed $value, string $key) => [substr($key, 6) => $value])
-            ->all();
+        return SupplyBatchRequest::toBatch($this->validated(), 'batch_');
     }
 }

@@ -51,7 +51,7 @@ class AdminSupplyBatchController extends Controller
 
     public function store(SupplyBatchRequest $request, MedicalSupply $supply): RedirectResponse
     {
-        $batch = DB::transaction(fn () => SupplyStock::receive($supply, $request->validated(), $this->userId($request)));
+        $batch = DB::transaction(fn () => SupplyStock::receive($supply, $request->newBatch(), $this->userId($request)));
         $quantity = $batch->quantity_received;
 
         return back()->with('success', "Added {$quantity} {$supply->unitLabel($quantity)} of {$supply->name}.");
@@ -135,19 +135,22 @@ class AdminSupplyBatchController extends Controller
      * in the batch at midnight), so it is added here from the batch's expiration date.
      *
      * @param  iterable<MedicalSupplyBatch>  $batches
-     * @return list<array<string, mixed>>
+     * @return list<array{id: string, at: string, date: string, change: ?int, type: string, batch: string, what: string, by: string}>
      */
     private function history(MedicalSupply $supply, iterable $batches): array
     {
         $timezone = $this->clinicTimezone();
-        $lines = $supply->stockMovements()
+        $lines = [];
+        $movements = $supply->stockMovements()
             // roleID: the user's role name is worked out from it.
             ->with(['batch', 'user:id,name,roleID', 'medicalRecord:id'])
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->limit(self::HISTORY_LIMIT)
-            ->get()
-            ->map(fn (SupplyStockMovement $line) => [
+            ->get();
+
+        foreach ($movements as $line) {
+            $lines[] = [
                 'id' => 'line-'.$line->id,
                 'at' => $line->created_at->timezone($timezone)->toIso8601String(),
                 'date' => $line->created_at->timezone($timezone)->format('M j, Y'),
@@ -156,9 +159,10 @@ class AdminSupplyBatchController extends Controller
                 'batch' => $line->batch->label(),
                 'what' => $this->describe($line),
                 'by' => $line->user ? $line->user->name.' · '.$this->roleLabel($line->user->role) : 'System',
-            ]);
+            ];
+        }
 
-        $oldestShown = $lines->count() >= self::HISTORY_LIMIT ? $lines->last()['at'] : null;
+        $oldestShown = count($lines) >= self::HISTORY_LIMIT ? $lines[count($lines) - 1]['at'] : null;
 
         foreach ($batches as $batch) {
             // An expired batch that still had items, or was disposed of because it expired.
@@ -173,7 +177,7 @@ class AdminSupplyBatchController extends Controller
                 continue;
             }
 
-            $lines->push([
+            $lines[] = [
                 'id' => 'expired-'.$batch->id,
                 'at' => $at->toIso8601String(),
                 'date' => $at->format('M j, Y'),
@@ -182,10 +186,13 @@ class AdminSupplyBatchController extends Controller
                 'batch' => $batch->label(),
                 'what' => 'Batch expired, no longer counted in stock',
                 'by' => 'System',
-            ]);
+            ];
         }
 
-        return $lines->sortByDesc('at')->values()->all();
+        // Newest first. Every time has the clinic's offset, so the text sorts like the time.
+        usort($lines, fn (array $a, array $b): int => strcmp($b['at'], $a['at']));
+
+        return $lines;
     }
 
     private function describe(SupplyStockMovement $line): string

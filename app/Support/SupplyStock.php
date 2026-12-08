@@ -19,11 +19,11 @@ final class SupplyStock
     /**
      * Record a delivery: a new batch and a "received" history line.
      *
-     * @param  array{quantity: int|string, expires_on?: ?string, received_on?: ?string, lot_number?: ?string, notes?: ?string}  $batch
+     * @param  array{quantity: int, expires_on?: ?string, received_on?: ?string, lot_number?: ?string, notes?: ?string}  $batch
      */
     public static function receive(MedicalSupply $supply, array $batch, ?int $userId = null): MedicalSupplyBatch
     {
-        $quantity = (int) $batch['quantity'];
+        $quantity = $batch['quantity'];
 
         $created = $supply->batches()->create([
             'lot_number' => $batch['lot_number'] ?? null,
@@ -189,7 +189,7 @@ final class SupplyStock
         return [
             'Lot number' => $batch->lot_number ?? 'none',
             'Expires' => $batch->expires_on?->format('M j, Y') ?? 'no date',
-            'Received' => $batch->received_on?->format('M j, Y') ?? 'no date',
+            'Received' => $batch->received_on->format('M j, Y'),
         ];
     }
 
