@@ -23,9 +23,9 @@ class StoreAppointmentRequest extends FormRequest
                 'integer',
                 Rule::exists('pets', 'petID')->where('petOwnerID', $this->user()?->getAuthIdentifier()),
             ],
-            // Must be an active service from the admin's Manage Services page.
+            // Must be an active service the admin shows in booking (Manage Services page).
             'service_type' => ['required', 'string', Rule::exists('services', 'name')
-                ->where(fn ($query) => $query->where('is_active', true))],
+                ->where(fn ($query) => $query->where('is_active', true)->where('show_in_booking', true))],
             'notes' => ['required', 'string', 'max:500'],
             'app_date_time' => [
                 'required',

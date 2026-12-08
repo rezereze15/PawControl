@@ -35,6 +35,9 @@ class AppointmentBookingTest extends TestCase
             self::SUPABASE.'/storage/v1/object/sign/*' => Http::response(['signedURL' => '/object/sign/payment-proofs/x.png?token=abc']),
             self::SUPABASE.'/storage/v1/object/*' => Http::response(['Key' => 'ok']),
         ]);
+
+        // These tests book the seeded services, so let customers see them.
+        Service::query()->update(['show_in_booking' => true]);
     }
 
     public function test_demo_upcoming_appointment_is_visible_to_a_clerk(): void
@@ -287,6 +290,23 @@ class AppointmentBookingTest extends TestCase
                 ->where('bookableServices.0.name', 'Advanced Diagnosis')
                 ->where('bookableServices.0.price', '3500.00')
                 ->where('bookableServices', fn ($services) => ! $services->pluck('name')->contains('ICU')));
+    }
+
+    public function test_services_hidden_from_booking_are_not_listed_or_bookable(): void
+    {
+        Service::query()->where('name', 'ICU')->update(['show_in_booking' => false]);
+        $customer = $this->makeUser('customer');
+        $pet = $this->makePet($customer);
+
+        $this->actingAs($customer)
+            ->get(route('dashboard.role', ['role' => 'customer']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('bookableServices', 5)
+                ->where('bookableServices', fn ($services) => ! $services->pluck('name')->contains('ICU')));
+
+        $this->actingAs($customer)
+            ->post(route('appointments.store'), [...$this->bookingData($pet), 'service_type' => 'ICU'])
+            ->assertSessionHasErrors(['service_type' => 'This service is not available. Please choose another one.']);
     }
 
     public function test_inactive_or_unknown_services_cannot_be_booked(): void

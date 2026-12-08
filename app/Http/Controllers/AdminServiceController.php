@@ -50,4 +50,18 @@ class AdminServiceController extends Controller
             ? "{$service->name} is active again."
             : "{$service->name} was deactivated.");
     }
+
+    /** Show or hide a service in the customer's booking list. */
+    public function updateBooking(Request $request, Service $service): RedirectResponse
+    {
+        $validated = $request->validate([
+            'show_in_booking' => ['required', 'boolean'],
+        ]);
+
+        $service->update(['show_in_booking' => $validated['show_in_booking']]);
+
+        return back()->with('success', $service->show_in_booking
+            ? "{$service->name} now shows in booking."
+            : "{$service->name} is hidden from booking.");
+    }
 }

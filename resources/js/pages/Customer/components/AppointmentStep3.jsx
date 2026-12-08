@@ -45,7 +45,7 @@ const Icon = {
 
 function AppointmentStep3({ data, setData, errors, onNext, onBack }) {
     const { year, monthIndex, monthLabel, weeks, previousMonth, nextMonth } = useAppointmentSchedule();
-    // Active services from the server (the admin decides what can be booked).
+    // Services the admin shows in booking (Manage Services page).
     const { bookableServices = [] } = usePage().props;
     const [today] = useState(() => new Date());
     const [confirmedSlots, setConfirmedSlots] = useState([]);

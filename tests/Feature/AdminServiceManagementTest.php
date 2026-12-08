@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\MedicalSupply;
 use App\Models\Service;
 use App\Models\User;
+use Database\Seeders\BasicServicesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Arr;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -157,6 +158,44 @@ class AdminServiceManagementTest extends TestCase
         $this->assertTrue($icu->fresh()->is_active);
     }
 
+    public function test_admin_can_show_or_hide_a_service_in_booking(): void
+    {
+        $icu = $this->service('ICU');
+        $admin = $this->makeUser('admin');
+
+        $this->actingAs($admin)
+            ->patch(route('admin.services.booking', $icu), ['show_in_booking' => true])
+            ->assertSessionHas('success', 'ICU now shows in booking.');
+        $this->assertTrue($icu->fresh()->show_in_booking);
+
+        $this->actingAs($admin)
+            ->patch(route('admin.services.booking', $icu), ['show_in_booking' => false])
+            ->assertSessionHas('success', 'ICU is hidden from booking.');
+        $this->assertFalse($icu->fresh()->show_in_booking);
+
+        $this->actingAs($admin)
+            ->patch(route('admin.services.booking', $icu), ['show_in_booking' => 'maybe'])
+            ->assertSessionHasErrors('show_in_booking');
+    }
+
+    public function test_basic_services_seeder_adds_missing_services_once(): void
+    {
+        Service::create(['name' => 'deworming', 'price' => 300, 'is_active' => true]);
+
+        $this->seed(BasicServicesSeeder::class);
+        $this->seed(BasicServicesSeeder::class);
+
+        // 6 from the migration + 1 existing deworming + 6 new; nothing added twice.
+        $this->assertSame(13, Service::query()->count());
+        $this->assertSame(1, Service::query()->whereRaw('LOWER(name) = ?', ['deworming'])->count());
+        // The existing one keeps its own price, but now shows in booking.
+        $deworming = Service::query()->where('name', 'deworming')->first();
+        $this->assertSame('300.00', $deworming->price);
+        $this->assertTrue($deworming->show_in_booking);
+        $this->assertTrue(Service::query()->where('name', 'Heartworm Prevention')->value('show_in_booking'));
+        $this->assertFalse($this->service('ICU')->show_in_booking);
+    }
+
     public function test_only_admins_can_manage_services(): void
     {
         $icu = $this->service('ICU');
@@ -167,6 +206,7 @@ class AdminServiceManagementTest extends TestCase
             $this->actingAs($user)->post(route('admin.services.store'), $this->serviceData())->assertForbidden();
             $this->actingAs($user)->put(route('admin.services.update', $icu), $this->serviceData())->assertForbidden();
             $this->actingAs($user)->patch(route('admin.services.status', $icu), ['is_active' => false])->assertForbidden();
+            $this->actingAs($user)->patch(route('admin.services.booking', $icu), ['show_in_booking' => true])->assertForbidden();
         }
 
         // Nothing changed.
@@ -174,6 +214,7 @@ class AdminServiceManagementTest extends TestCase
         $this->assertSame('ICU', $icu->name);
         $this->assertSame('6000.00', $icu->price);
         $this->assertTrue($icu->is_active);
+        $this->assertFalse($icu->show_in_booking);
         $this->assertSame(6, Service::query()->count());
     }
 

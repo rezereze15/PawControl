@@ -10,7 +10,7 @@ class Service extends Model
     /** The emergency fee: added to bills automatically, never picked by the vet. */
     public const EMERGENCY_FEE = 'Emergency Response';
 
-    protected $fillable = ['name', 'description', 'price', 'is_active'];
+    protected $fillable = ['name', 'description', 'price', 'is_active', 'show_in_booking'];
 
     /** The service holding the emergency fee's price, if the clinic has it. */
     public static function emergencyFee(): ?self
@@ -29,6 +29,7 @@ class Service extends Model
         return [
             'price' => 'decimal:2',
             'is_active' => 'boolean',
+            'show_in_booking' => 'boolean',
         ];
     }
 

@@ -188,9 +188,10 @@ class DashboardController extends Controller
                     'weight' => $pet->weight,
                     'photoUrl' => $this->petPhotoUrl($pet),
                 ]),
-            // Only active services can be booked (the admin's Manage Services page decides).
+            // Only active services the admin marked "Show in booking" (Manage Services page).
             'bookableServices' => fn () => Service::query()
                 ->where('is_active', true)
+                ->where('show_in_booking', true)
                 ->orderBy('name')
                 ->get(['name', 'price'])
                 ->map(fn (Service $service) => ['name' => $service->name, 'price' => $service->price]),
@@ -706,6 +707,7 @@ class DashboardController extends Controller
                     'description' => $service->description,
                     'price' => $service->price,
                     'isActive' => $service->is_active,
+                    'showInBooking' => $service->show_in_booking,
                     // What it uses each time, e.g. 2 pcs of Absorbable Suture 3-0.
                     'supplies' => $service->supplies->map(fn (MedicalSupply $supply) => [
                         'id' => $supply->id,

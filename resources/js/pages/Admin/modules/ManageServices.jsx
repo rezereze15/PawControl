@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { router } from '@inertiajs/react';
 import SearchField from '@/Components/SearchField';
 import ServiceTable from '../components/ServiceTable';
 import ServiceFormModal from '../components/ServiceFormModal';
@@ -23,7 +24,7 @@ function AdminManageServices({ services = [], supplies = [] }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-3xl font-extrabold text-[#1a0a3c]">Manage Services</h1>
-          <p className="mt-1 text-sm text-gray-500">Create, edit, or deactivate the services that the Clinic can offer</p>
+          <p className="mt-1 text-sm text-gray-500">Create, edit, or deactivate the services that the Clinic can offer, and choose which ones customers can book</p>
         </div>
         <button type="button" onClick={() => setDialog({ mode: "create" })} className="whitespace-nowrap rounded-lg bg-[#1a0a3c] px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#2d0a6e]">
           + Add New Service
@@ -48,7 +49,7 @@ function AdminManageServices({ services = [], supplies = [] }) {
       </div>
 
       <div className="overflow-visible rounded-xl bg-white shadow-sm">
-        <ServiceTable services={filtered} onEdit={(s) => setDialog({ mode: "edit", id: s.id })} onToggleStatus={(s) => setDialog({ mode: "status", id: s.id })}/>
+        <ServiceTable services={filtered} onEdit={(s) => setDialog({ mode: "edit", id: s.id })} onToggleStatus={(s) => setDialog({ mode: "status", id: s.id })} onToggleBooking={(s) => router.patch(`/admin/services/${s.id}/booking`, { show_in_booking: !s.showInBooking }, { preserveScroll: true })}/>
       </div>
       <p className="text-sm text-gray-500">Showing {filtered.length} of {services.length} services</p>
 

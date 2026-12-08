@@ -191,6 +191,7 @@ Route::middleware(['auth', 'auth.session', EnsurePasswordIsChanged::class, Ensur
         Route::post('/', [AdminServiceController::class, 'store'])->name('store');
         Route::put('/{service}', [AdminServiceController::class, 'update'])->name('update');
         Route::patch('/{service}/status', [AdminServiceController::class, 'updateStatus'])->name('status');
+        Route::patch('/{service}/booking', [AdminServiceController::class, 'updateBooking'])->name('booking');
     });
 
     // Admin: manage medical supplies. Supplies are never deleted, only deactivated.

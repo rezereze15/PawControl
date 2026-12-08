@@ -97,7 +97,7 @@ export default function ServiceFormModal({ service, services = [], allSupplies =
           <Field id="service-description" label="Description" error={form.errors.description} hint="Optional. Up to 255 characters.">
             <textarea id="service-description" rows={3} className={input} value={form.data.description} onChange={set("description")} maxLength={255}/>
           </Field>
-          <Field id="service-price" label="Price (₱)" required error={form.errors.price}>
+          <Field id="service-price" label="Estimated Price (₱)" required error={form.errors.price}>
             <input id="service-price" type="number" inputMode="decimal" min="0" step="0.01" className={input} value={form.data.price} onChange={set("price")} placeholder="0.00" required/>
           </Field>
           <ServiceSuppliesField rows={form.data.supplies} allSupplies={allSupplies} errors={form.errors} onChange={(rows) => form.setData("supplies", rows)}/>
