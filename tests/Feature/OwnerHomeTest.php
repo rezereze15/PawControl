@@ -226,14 +226,14 @@ class OwnerHomeTest extends TestCase
     {
         // The migrations already add three low ones: Absorbable Suture 3-0 (3 pcs), Lactated
         // Ringer's (4 bags) and Rabies Vaccine (10 vials: AT its reorder level counts as low).
-        MedicalSupply::create([
+        $this->supplyWithStock([
             'name' => 'Test Bandage', 'category' => 'Consumable', 'unit_of_measure' => 'roll',
-            'stock_quantity' => 1, 'reorder_level' => 5, 'unit_price' => 30, 'is_active' => true,
-        ]);
+            'reorder_level' => 5, 'unit_price' => 30, 'is_active' => true,
+        ], 1);
         // No longer used: never counted, even with no stock.
         MedicalSupply::create([
             'name' => 'Old Bandage', 'category' => 'Consumable', 'unit_of_measure' => 'roll',
-            'stock_quantity' => 0, 'reorder_level' => 5, 'unit_price' => 30, 'is_active' => false,
+            'reorder_level' => 5, 'unit_price' => 30, 'is_active' => false,
         ]);
 
         $this->ownerHome()->assertInertia(fn (Assert $page) => $page

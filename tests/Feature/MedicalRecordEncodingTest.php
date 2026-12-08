@@ -7,9 +7,11 @@ use App\Models\Appointment;
 use App\Models\MedicalRecord;
 use App\Models\MedicalRecordFile;
 use App\Models\MedicalSupply;
+use App\Models\MedicalSupplyBatch;
 use App\Models\Pet;
 use App\Models\Service;
 use App\Models\User;
+use App\Support\SupplyStock;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Http\UploadedFile;
@@ -62,10 +64,10 @@ class MedicalRecordEncodingTest extends TestCase
 
     private function supply(string $name, int $stock, bool $active = true): MedicalSupply
     {
-        return MedicalSupply::create([
+        return $this->supplyWithStock([
             'name' => $name, 'category' => 'Medication', 'unit_of_measure' => 'pcs',
-            'stock_quantity' => $stock, 'reorder_level' => 1, 'unit_price' => 50, 'is_active' => $active,
-        ]);
+            'reorder_level' => 1, 'unit_price' => 50, 'is_active' => $active,
+        ], $stock);
     }
 
     /** A real 1x1 PNG (fake()->image() needs the GD extension). */
@@ -214,6 +216,67 @@ class MedicalRecordEncodingTest extends TestCase
         $this->assertSame([10, 1], [$gauze->fresh()->stock_quantity, $vaccine->fresh()->stock_quantity]);
         $this->assertNull($record->fresh()->diagnosis);
         $this->assertCount(0, $record->supplies()->get());
+    }
+
+    public function test_supplies_are_taken_from_the_batch_that_expires_first_and_given_back_to_it(): void
+    {
+        $vet = $this->user('veterinarian');
+        $record = $this->record();
+        $vaccine = $this->vaccine();
+        $noDate = SupplyStock::receive($vaccine, ['quantity' => 5]);
+        $later = SupplyStock::receive($vaccine, ['quantity' => 4, 'expires_on' => '2027-03-01']);
+        $sooner = SupplyStock::receive($vaccine, ['quantity' => 3, 'expires_on' => '2026-12-15']);
+
+        // 5 vials: all 3 from the batch that expires first, then 2 from the next one.
+        $this->actingAs($vet)->put(route('medical-records.update', $record), $this->form([
+            'supplies' => [['id' => $vaccine->id, 'quantity' => 5]],
+        ]))->assertSessionHasNoErrors();
+        $this->assertSame([0, 2, 5], $this->left($sooner, $later, $noDate));
+        $this->assertSame(7, $vaccine->fresh()->stock_quantity);
+
+        // Lowering to 1 gives 4 back to the batches they came from, the last one taken first.
+        $this->actingAs($vet)->put(route('medical-records.update', $record), $this->form([
+            'supplies' => [['id' => $vaccine->id, 'quantity' => 1]],
+        ]))->assertSessionHasNoErrors();
+        $this->assertSame([2, 4, 5], $this->left($sooner, $later, $noDate));
+
+        // Every move is in the stock history, linked to the record and the vet.
+        $lines = $vaccine->stockMovements()->where('medical_record_id', $record->id)->orderBy('id')->get();
+        $this->assertSame(
+            [['used', -3], ['used', -2], ['returned', 2], ['returned', 2]],
+            $lines->map(fn ($line) => [$line->type, $line->quantity_change])->all(),
+        );
+        $this->assertTrue($lines->every(fn ($line) => $line->user_id === $vet->id));
+    }
+
+    public function test_expired_batches_cannot_be_used(): void
+    {
+        $record = $this->record();
+        $vaccine = $this->vaccine();
+        // Today is Nov 26: a batch can still be used ON its expiration date, not after.
+        SupplyStock::receive($vaccine, ['quantity' => 4, 'expires_on' => '2026-11-25', 'received_on' => '2026-11-01']);
+        SupplyStock::receive($vaccine, ['quantity' => 2, 'expires_on' => '2026-11-26', 'received_on' => '2026-11-01']);
+        $this->assertSame(2, $vaccine->fresh()->stock_quantity);
+
+        $this->actingAs($this->user('veterinarian'))
+            ->put(route('medical-records.update', $record), $this->form([
+                'supplies' => [['id' => $vaccine->id, 'quantity' => 3]],
+            ]))
+            ->assertSessionHasErrors(['supplies.0.quantity' => 'Only 2 vials of Test Vaccine left in stock.']);
+    }
+
+    private function vaccine(): MedicalSupply
+    {
+        return $this->supplyWithStock([
+            'name' => 'Test Vaccine', 'category' => 'Vaccine', 'unit_of_measure' => 'vial',
+            'reorder_level' => 1, 'unit_price' => 300, 'is_active' => true,
+        ], 0);
+    }
+
+    /** @return list<int> what is left in each batch, in the order given */
+    private function left(MedicalSupplyBatch ...$batches): array
+    {
+        return array_map(fn (MedicalSupplyBatch $batch) => $batch->fresh()->quantity_left, $batches);
     }
 
     public function test_completing_requires_a_diagnosis_and_records_the_time(): void

@@ -214,10 +214,10 @@ class MedicalRecordHandlerTest extends TestCase
 
     private function supply(string $name, int $stock): MedicalSupply
     {
-        return MedicalSupply::create([
+        return $this->supplyWithStock([
             'name' => $name, 'category' => 'Medication', 'unit_of_measure' => 'pcs',
-            'stock_quantity' => $stock, 'reorder_level' => 1, 'unit_price' => 50, 'is_active' => true,
-        ]);
+            'reorder_level' => 1, 'unit_price' => 50, 'is_active' => true,
+        ], $stock);
     }
 
     /** A real 1x1 PNG (fake()->image() needs the GD extension). */

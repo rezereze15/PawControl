@@ -155,7 +155,7 @@ class SalesReportTest extends TestCase
         // Gauze Pads is one of the supplies the migrations add.
         MedicalSupply::firstOrCreate(['name' => 'Gauze Pads'], [
             'category' => 'Consumable', 'unit_of_measure' => 'pack',
-            'stock_quantity' => 40, 'reorder_level' => 15, 'unit_price' => 50, 'is_active' => true,
+            'reorder_level' => 15, 'unit_price' => 50, 'is_active' => true,
         ]);
 
         $this->bill([
@@ -420,14 +420,14 @@ class SalesReportTest extends TestCase
 
     public function test_supplies_used_in_the_period_with_the_stock_left(): void
     {
-        $syringe = MedicalSupply::create([
+        $syringe = $this->supplyWithStock([
             'name' => 'Test Syringe', 'category' => 'Consumable', 'unit_of_measure' => 'pcs',
-            'stock_quantity' => 3, 'reorder_level' => 10, 'unit_price' => 20, 'is_active' => true,
-        ]);
-        $vaccine = MedicalSupply::create([
+            'reorder_level' => 10, 'unit_price' => 20, 'is_active' => true,
+        ], 3);
+        $vaccine = $this->supplyWithStock([
             'name' => 'Test Vaccine', 'category' => 'Vaccine', 'unit_of_measure' => 'vial',
-            'stock_quantity' => 25, 'reorder_level' => 10, 'unit_price' => 450, 'is_active' => true,
-        ]);
+            'reorder_level' => 10, 'unit_price' => 450, 'is_active' => true,
+        ], 25);
 
         $this->completed('2026-11-10 02:00:00', supplies: [[$syringe, 4, 20], [$vaccine, 1, 450]]);
         // The syringe price went up between the visits: each visit keeps its own price.

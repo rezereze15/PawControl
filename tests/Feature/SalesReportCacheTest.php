@@ -66,7 +66,7 @@ class SalesReportCacheTest extends TestCase
     {
         SalesReport::build('month');
 
-        MedicalSupply::create(['name' => 'Gauze', 'category' => 'Medication', 'unit_of_measure' => 'pcs', 'stock_quantity' => 5, 'reorder_level' => 2, 'unit_price' => 10]);
+        MedicalSupply::create(['name' => 'Gauze', 'category' => 'Medication', 'unit_of_measure' => 'pcs', 'reorder_level' => 2, 'unit_price' => 10]);
 
         $this->assertGreaterThan(0, $this->queries(fn () => SalesReport::build('month')));
     }

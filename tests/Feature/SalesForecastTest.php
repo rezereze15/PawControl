@@ -63,10 +63,10 @@ class SalesForecastTest extends TestCase
 
     private function supply(string $name, int $stock, string $unit = 'pcs'): MedicalSupply
     {
-        return MedicalSupply::create([
+        return $this->supplyWithStock([
             'name' => $name, 'category' => 'Consumable', 'unit_of_measure' => $unit,
-            'stock_quantity' => $stock, 'reorder_level' => 5, 'unit_price' => 10, 'is_active' => true,
-        ]);
+            'reorder_level' => 5, 'unit_price' => 10, 'is_active' => true,
+        ], $stock);
     }
 
     private function ownerDashboard(string $query = '')

@@ -615,18 +615,18 @@ final class SalesReport
                 'medical_supplies.id',
                 'medical_supplies.name',
                 'medical_supplies.unit_of_measure',
-                'medical_supplies.stock_quantity',
                 'medical_supplies.reorder_level',
             )
             ->select([
                 'medical_supplies.id',
                 'medical_supplies.name',
                 'medical_supplies.unit_of_measure',
-                'medical_supplies.stock_quantity',
                 'medical_supplies.reorder_level',
                 DB::raw('SUM(medical_record_supplies.quantity) AS used'),
                 DB::raw('SUM(medical_record_supplies.quantity * medical_record_supplies.unit_price) AS value'),
             ])
+            // Today's usable stock: the total left in the supply's batches that aren't expired or disposed.
+            ->selectSub(MedicalSupply::usableStockQuery(), 'stock_quantity')
             ->get()
             ->map(fn (object $row) => [
                 'id' => (int) $row->id,
