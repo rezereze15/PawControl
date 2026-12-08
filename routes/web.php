@@ -14,6 +14,7 @@ use App\Http\Controllers\MedicalRecordAmendmentController;
 use App\Http\Controllers\MedicalRecordController;
 use App\Http\Controllers\OwnerAiChatController;
 use App\Http\Controllers\OwnerAiSuggestionController;
+use App\Http\Controllers\OwnerSalesReportPdfController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PasswordSetupController;
 use App\Http\Controllers\PetController;
@@ -151,6 +152,10 @@ Route::middleware(['auth', 'auth.session', EnsurePasswordIsChanged::class, Ensur
     Route::get('/owner/ai-suggestions', [OwnerAiSuggestionController::class, 'show'])
         ->middleware(['role:owner', 'throttle:10,1'])
         ->name('owner.ai-suggestions');
+    // Clinic owner: Sales Reports → Export to PDF (the period on screen, every paid bill in it).
+    Route::get('/owner/sales-report/pdf', [OwnerSalesReportPdfController::class, 'show'])
+        ->middleware(['role:owner', 'throttle:10,1'])
+        ->name('owner.sales-report.pdf');
     // Clinic owner: the "Ask AI" chat about the clinic's business (same anonymised totals).
     Route::post('/owner/ai-chat', [OwnerAiChatController::class, 'store'])
         ->middleware(['role:owner', 'throttle:15,1'])

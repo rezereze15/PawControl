@@ -135,16 +135,7 @@ final class SalesReport
     /** @return array<string, mixed> the report, worked out from the database */
     private static function compute(string $period, CarbonImmutable $now, ?string $from, ?string $to): array
     {
-        $custom = $period === self::CUSTOM ? self::customDays($from, $to, $now) : null;
-
-        if ($custom !== null) {
-            $period = self::CUSTOM;
-            [$start, $end, $earlierStart, $earlierEnd] = self::customRange($custom[0], $custom[1], $now);
-        } else {
-            $period = in_array($period, self::PERIODS, true) ? $period : self::DEFAULT_PERIOD;
-            [$start, $earlierStart, $earlierEnd] = self::range($period, $now);
-            $end = $now;
-        }
+        [$period, $start, $end, $earlierStart, $earlierEnd] = self::resolve($period, $now, $from, $to);
 
         $days = (int) round($start->startOfDay()->diffInDays($end->startOfDay())) + 1;
         $unit = match (true) {
@@ -196,6 +187,27 @@ final class SalesReport
         $report['readings'] = SalesReadings::build($report);
 
         return $report;
+    }
+
+    /**
+     * The period actually shown (wrong or missing custom dates fall back to the default
+     * period), its first and last moment, and the stretch it is compared with. Public so
+     * the PDF export (SalesReportPdf) lists exactly the bills behind the report's totals.
+     *
+     * @return array{0: string, 1: CarbonImmutable, 2: CarbonImmutable, 3: CarbonImmutable, 4: CarbonImmutable}
+     */
+    public static function resolve(string $period, CarbonImmutable $now, ?string $from = null, ?string $to = null): array
+    {
+        $custom = $period === self::CUSTOM ? self::customDays($from, $to, $now) : null;
+
+        if ($custom !== null) {
+            return [self::CUSTOM, ...self::customRange($custom[0], $custom[1], $now)];
+        }
+
+        $period = in_array($period, self::PERIODS, true) ? $period : self::DEFAULT_PERIOD;
+        [$start, $earlierStart, $earlierEnd] = self::range($period, $now);
+
+        return [$period, $start, $now, $earlierStart, $earlierEnd];
     }
 
     public static function timezone(): string

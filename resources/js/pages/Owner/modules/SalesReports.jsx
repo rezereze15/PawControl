@@ -12,6 +12,7 @@ import ForecastsTab from "../components/sales/ForecastsTab";
 import InsightsTab, { InsightsSkeleton } from "../components/sales/InsightsTab";
 import SmartSuggestions from "../components/sales/SmartSuggestions";
 import AiSuggestions from "../components/sales/AiSuggestions";
+import ExportPdfButton from "../components/sales/ExportPdfButton";
 
 /** The quick buttons (SalesReport::PERIODS). The Custom dates button comes after them. */
 const PERIODS = [
@@ -132,13 +133,17 @@ export default function SalesReports({ report }) {
               {report.compareNote}
             </p>)}
         </div>
-        <div role="group" aria-label="Report period" className="flex flex-wrap gap-1 rounded-2xl border border-[#e3ddf2] bg-white p-1">
-          {PERIODS.map((item) => (<button key={item.id} type="button" aria-pressed={shownPeriod === item.id} onClick={() => changePeriod(item.id)} disabled={Boolean(loadingPeriod)} className={periodButton(shownPeriod === item.id)}>
-              {item.label}
-            </button>))}
-          <button type="button" aria-expanded={customOpen} aria-controls={customId} onClick={() => setCustomOpen((open) => !open)} disabled={Boolean(loadingPeriod)} className={periodButton(shownPeriod === "custom")}>
-            Custom dates
-          </button>
+        <div className="flex flex-wrap items-start gap-2">
+          <div role="group" aria-label="Report period" className="flex flex-wrap gap-1 rounded-2xl border border-[#e3ddf2] bg-white p-1">
+            {PERIODS.map((item) => (<button key={item.id} type="button" aria-pressed={shownPeriod === item.id} onClick={() => changePeriod(item.id)} disabled={Boolean(loadingPeriod)} className={periodButton(shownPeriod === item.id)}>
+                {item.label}
+              </button>))}
+            <button type="button" aria-expanded={customOpen} aria-controls={customId} onClick={() => setCustomOpen((open) => !open)} disabled={Boolean(loadingPeriod)} className={periodButton(shownPeriod === "custom")}>
+              Custom dates
+            </button>
+          </div>
+          {/* Exports the period on screen; off while another one loads, so the PDF always matches the page. */}
+          <ExportPdfButton report={report} disabled={Boolean(loadingPeriod)}/>
         </div>
       </div>
 
