@@ -8,6 +8,8 @@ use App\Models\MedicalRecord;
 use App\Models\MedicalRecordAmendment;
 use App\Models\Pet;
 use App\Models\User;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use LogicException;
 use Tests\TestCase;
@@ -198,6 +200,14 @@ class MedicalRecordAmendmentTest extends TestCase
             }
         }
 
+        // Deleting the record in the database (around the models) can't take the trail with it.
+        try {
+            DB::table('medical_records')->where('id', $record->id)->delete();
+            $this->fail('A medical record with amendments was deleted.');
+        } catch (QueryException) {
+        }
+        $this->assertDatabaseHas('medical_record_amendments', ['id' => $amendment->id]);
+
         // The record itself is still locked for every other kind of change.
         $this->expectException(MedicalRecordLockedException::class);
         $record->fresh()->update(['diagnosis' => 'Edited around the workflow']);
@@ -229,6 +239,13 @@ class MedicalRecordAmendmentTest extends TestCase
             ->has('patientRecords.0.visits.0.amendments', 2)
             ->where('patientRecords.0.visits.0.amendments.1.status', 'Pending')
             ->whereNot('patientRecords.0.visits.0.amendedAt', null));
+
+        // Corrections are between the vets and the clinic owner: clerks see none of them.
+        $this->actingAs($this->user('clerk'))->get(route('dashboard.role', 'clerk'))->assertInertia(fn (Assert $page) => $page
+            ->has('patientRecords.0.visits.0')
+            ->where('patientRecords.0.visits.0.treatment', 'Amoxicillin 50 mg twice a day')
+            ->missing('patientRecords.0.visits.0.amendments')
+            ->missing('patientRecords.0.visits.0.amendedAt'));
 
         // Only vet notes were corrected so far: nothing the pet owner can see.
         $this->actingAs($petOwner)->get(route('dashboard.role', 'customer'))->assertInertia(fn (Assert $page) => $page

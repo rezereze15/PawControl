@@ -115,7 +115,7 @@ export default function VeterinarianDashboard({ username, onLogout, profile, fla
             icon: <PersonIcon className="w-5 h-5" color="currentColor"/>,
         },
     ];
-    return (<StaffDashboardLayout username={username} roleLabel="Veterinarian" dashboardClassName="paw-vet-dashboard" logoSrc={bigpawLogo} logoAlt="BigPaw" avatarSrc={profile?.photoUrl} navItems={navItems} section={section} onSectionChange={setSection} sidebarOpen={sidebarOpen} onToggleSidebar={() => setSidebarOpen((open) => !open)} onLogout={onLogout} notifications={veterinarianNotifications(confirmedAppointments)} notificationKey={`paw-notifications-read:${profile?.id ?? username}`}>
+    return (<StaffDashboardLayout username={username} roleLabel="Veterinarian" dashboardClassName="paw-vet-dashboard" logoSrc={bigpawLogo} logoAlt="BigPaw" avatarSrc={profile?.photoUrl} navItems={navItems} section={section} onSectionChange={setSection} sidebarOpen={sidebarOpen} onToggleSidebar={() => setSidebarOpen((open) => !open)} onLogout={onLogout} notifications={veterinarianNotifications(confirmedAppointments, patientRecords, profile?.id)} notificationKey={`paw-notifications-read:${profile?.id ?? username}`}>
         <FlashToast message={flash?.success}/>
         {section === "home" && <VetHomeSection username={username} stats={vetHome} patients={patientRecords} onNavigate={setSection} onSelectRecord={selectRecord} selectingId={selectingId} currentVetId={profile?.id} onRequestAmendment={requestAmendment}/>}
           {section === "records" && <PatientRecords patients={patientRecords} refreshable onSelectRecord={selectRecord} selectingId={selectingId} currentVetId={profile?.id} onRequestAmendment={requestAmendment}/>}

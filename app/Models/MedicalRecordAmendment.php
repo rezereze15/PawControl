@@ -12,7 +12,8 @@ use LogicException;
  *
  * Pending → Approved (the new text is applied to the record) or Rejected (nothing changes).
  * The audit trail is append-only: once reviewed, a row can't change, and rows are never
- * deleted. Only the review fields can be filled in, once, while it is Pending.
+ * deleted (the database also refuses to delete a medical record that has amendments).
+ * Only the review fields can be filled in, once, while it is Pending.
  *
  * @property int $id
  * @property int $medical_record_id

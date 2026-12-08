@@ -69,10 +69,16 @@ export function customerNotifications(appointments = []) {
     return list.sort((x, y) => (x.tone === "info") - (y.tone === "info"));
 }
 
-/** Veterinarian: confirmed consultations scheduled for today. */
-export function veterinarianNotifications(appointments = []) {
+/** How long the clinic owner's decision on a vet's amendment request stays in the vet's bell. */
+const AMENDMENT_DECISION_DAYS = 14;
+
+/**
+ * Veterinarian: confirmed consultations scheduled for today, and the clinic owner's recent
+ * decisions on the amendment requests this vet sent.
+ */
+export function veterinarianNotifications(appointments = [], patients = [], vetId = null) {
     const today = localDay();
-    return appointments
+    const consultations = appointments
         .filter((a) => localDay(new Date(a.startsAt)) === today)
         .map((a) => ({
             id: `appt-${a.id}-vet-today`,
@@ -82,6 +88,25 @@ export function veterinarianNotifications(appointments = []) {
             tone: a.isEmergency ? "danger" : "info",
             section: "appointments",
         }));
+    if (vetId == null) return consultations;
+
+    const since = Date.now() - AMENDMENT_DECISION_DAYS * 86400000;
+    const decisions = patients
+        .flatMap((p) => (p.visits ?? []).flatMap((v) => (v.amendments ?? []).map((a) => ({ a, pet: p.name, recordNumber: v.recordNumber }))))
+        .filter(({ a }) => a.requestedById === vetId && a.status !== "Pending" && a.reviewedAt && new Date(a.reviewedAt).getTime() >= since)
+        .sort((x, y) => new Date(y.a.reviewedAt) - new Date(x.a.reviewedAt))
+        .map(({ a, pet, recordNumber }) => {
+            const approved = a.status === "Approved";
+            return {
+                id: `amendment-${a.id}-${a.status}`,
+                title: `Correction ${approved ? "approved" : "rejected"}: ${pet}`,
+                body: [`${a.fieldLabel} · ${recordNumber}`, a.reviewNote && `Note: ${a.reviewNote}`].filter(Boolean).join(" · "),
+                when: formatWhen(a.reviewedAt),
+                tone: approved ? "success" : "danger",
+                section: "records",
+            };
+        });
+    return [...decisions, ...consultations];
 }
 
 /** Admin: medical supplies at or below their reorder level. */

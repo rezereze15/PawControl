@@ -257,8 +257,9 @@ class DashboardController extends Controller
         return [
             'upcomingAppointments' => $appointments,
             'clerkHome' => fn () => $this->clerkHomeStats($appointments()),
-            // The records the clerk's accepted appointments created (same list the vets see).
-            'patientRecords' => fn () => $this->medicalRecordsByPet(MedicalRecord::query()),
+            // The records the clerk's accepted appointments created (same list the vets see),
+            // without amendments: corrections are between the vets and the clinic owner.
+            'patientRecords' => fn () => $this->medicalRecordsByPet(MedicalRecord::query(), withAmendments: false),
             'billings' => fn () => $this->upcomingBillings(),
         ];
     }
@@ -657,13 +658,18 @@ class DashboardController extends Controller
     }
 
     /**
-     * Relations a medical record needs for recordVisit(). Staff get every amendment with
-     * who asked and who reviewed; pet owners only the approved ones they may know about.
+     * Relations a medical record needs for recordVisit(). Vets and the clinic owner get every
+     * amendment with who asked and who reviewed; pet owners only the approved ones they may
+     * know about; clerks none.
      *
      * @return array<int|string, mixed>
      */
-    private function recordRelations(bool $forPetOwner = false): array
+    private function recordRelations(bool $forPetOwner = false, bool $withAmendments = true): array
     {
+        if (! $withAmendments) {
+            return self::RECORD_RELATIONS;
+        }
+
         return [
             ...self::RECORD_RELATIONS,
             ...($forPetOwner
@@ -891,16 +897,17 @@ class DashboardController extends Controller
      *
      * @param  Builder<MedicalRecord>  $query
      * @param  bool  $forPetOwner  the pet's owner is viewing: leave out the clinic's internal notes
+     * @param  bool  $withAmendments  false for clerks: no amendment history, badges or dates
      * @return Collection<int, array<string, mixed>>
      */
-    private function medicalRecordsByPet(Builder $query, bool $forPetOwner = false): Collection
+    private function medicalRecordsByPet(Builder $query, bool $forPetOwner = false, bool $withAmendments = true): Collection
     {
         return $query
-            ->with(['pet.owner', 'appointment.user', ...$this->recordRelations($forPetOwner)])
+            ->with(['pet.owner', 'appointment.user', ...$this->recordRelations($forPetOwner, $withAmendments)])
             ->orderByDesc('visit_date')
             ->get()
             ->groupBy('pet_id')
-            ->map(fn (Collection $records) => $this->patientRecord($records, $forPetOwner))
+            ->map(fn (Collection $records) => $this->patientRecord($records, $forPetOwner, $withAmendments))
             ->sortByDesc('lastVisitAt')
             ->values();
     }
@@ -909,7 +916,7 @@ class DashboardController extends Controller
      * @param  Collection<int, MedicalRecord>  $records  one pet's records, newest first
      * @return array<string, mixed>
      */
-    private function patientRecord(Collection $records, bool $forPetOwner = false): array
+    private function patientRecord(Collection $records, bool $forPetOwner = false, bool $withAmendments = true): array
     {
         /** @var MedicalRecord $latest */
         $latest = $records->first();
@@ -937,16 +944,17 @@ class DashboardController extends Controller
             'lastVisitAt' => $lastVisit->visit_date->format(self::CLINIC_TIME),
             'status' => $this->petStatus($records),
             'veterinarian' => $this->latestVeterinarian($records),
-            'visits' => $records->map(fn (MedicalRecord $record) => $this->recordVisit($record, $forPetOwner))->values(),
+            'visits' => $records->map(fn (MedicalRecord $record) => $this->recordVisit($record, $forPetOwner, $withAmendments))->values(),
         ];
     }
 
     /**
      * One medical record as the record screens show it (vet, clerk, clinic owner, pet owner).
      *
+     * @param  bool  $withAmendments  false for clerks: the amendments relation is not loaded
      * @return array<string, mixed>
      */
-    private function recordVisit(MedicalRecord $record, bool $forPetOwner = false): array
+    private function recordVisit(MedicalRecord $record, bool $forPetOwner = false, bool $withAmendments = true): array
     {
         return [
             'id' => $record->id,
@@ -996,12 +1004,14 @@ class DashboardController extends Controller
                 'isImage' => $file->isImage(),
                 'size' => $file->size,
             ])->values(),
-            // When the record was last corrected (pet owners: only fields they can see).
-            'amendedAt' => $record->amendments
-                ->where('status', MedicalRecordAmendment::STATUS_APPROVED)
-                ->max(fn (MedicalRecordAmendment $amendment) => $amendment->reviewed_at?->toIso8601String()),
-            // The full audit trail is for clinic staff only.
-            ...($forPetOwner ? [] : [
+            // When the record was last corrected (pet owners: only fields they can see; clerks: never).
+            ...($withAmendments ? [
+                'amendedAt' => $record->amendments
+                    ->where('status', MedicalRecordAmendment::STATUS_APPROVED)
+                    ->max(fn (MedicalRecordAmendment $amendment) => $amendment->reviewed_at?->toIso8601String()),
+            ] : []),
+            // The full audit trail is for vets and the clinic owner only.
+            ...($forPetOwner || ! $withAmendments ? [] : [
                 'amendments' => $record->amendments->map(fn (MedicalRecordAmendment $amendment) => $this->amendmentFields($amendment))->values(),
             ]),
         ];
