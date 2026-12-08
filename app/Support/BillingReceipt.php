@@ -99,7 +99,7 @@ final class BillingReceipt
     }
 
     /** JPEG on white: DomPDF needs the GD extension for transparent PNGs, JPEGs work without it. */
-    private static function logoDataUri(): ?string
+    public static function logoDataUri(): ?string
     {
         $path = resource_path('images/receipt-logo.jpg');
 
