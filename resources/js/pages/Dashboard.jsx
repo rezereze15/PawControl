@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { clearBookingDraft, readBookingDraft } from './Customer/hooks/bookingDraft';
 import { PersonIcon } from './shared/dashboard/Icons';
 import { Deferred, router, usePage } from '@inertiajs/react';
@@ -12,6 +12,7 @@ import AdminDashboard from './Admin/Dashboard';
 import SalesReports from './Owner/modules/SalesReports';
 import StaffActivity from './Owner/modules/StaffActivity';
 import ClerkDashboard from './Clerk/Dashboard';
+import ConfirmDialog from './Veterinarian/components/ConfirmDialog';
 import PetMedicalRecords from './Owner/modules/PetMedicalRecords';
 import RecordAmendments from './Owner/modules/RecordAmendments';
 import CustomerDashboardLayout from '../Layouts/CustomerDashboardLayout';
@@ -199,16 +200,34 @@ function RoleDashboard({ role = 'customer', username: authenticatedUsername, own
         owner: 'Asa',
     };
     const username = authenticatedUsername || profiles[role] || profiles.customer;
-    const logout = () => router.post('/logout');
+    const [confirmingLogout, setConfirmingLogout] = useState(false);
+    const [loggingOut, setLoggingOut] = useState(false);
+    // LOGOUT in the sidebar asks first; "Yes, log out" does the real logout.
+    const logout = () => setConfirmingLogout(true);
+    const confirmLogout = () => router.post('/logout', {}, {
+        onStart: () => setLoggingOut(true),
+        onFinish: () => setLoggingOut(false),
+    });
+    const cancelLogout = useCallback(() => setConfirmingLogout(false), []);
+
+    let dashboard;
     if (role === 'admin')
-        return <AdminDashboard username={username} onLogout={logout} profile={profile} stats={adminStats} usersByRole={usersByRole} recentUsers={recentUsers} lowStockSupplies={lowStockSupplies} services={services} supplies={supplies} supplyOptions={supplyOptions} managedUsers={managedUsers} roles={roles} flash={flash}/>;
-    if (role === 'clerk')
-        return <ClerkDashboard username={username} onLogout={logout} profile={profile} upcomingAppointments={upcomingAppointments} clerkHome={clerkHome} patientRecords={patientRecords} billings={billings} flash={flash} errors={errors}/>;
-    if (role === 'veterinarian')
-        return <VeterinarianDashboard username={username} onLogout={logout} profile={profile} confirmedAppointments={confirmedAppointments} vetAppointments={vetAppointments} clinicToday={clinicToday} patientRecords={patientRecords} recordOptions={recordOptions} vetHome={vetHome} flash={flash}/>;
-    if (role === 'owner')
-        return <OwnerDashboard username={username} onLogout={logout} profile={profile} ownerHome={ownerHome} petRecords={petRecords} recordAmendments={recordAmendments} salesReport={salesReport} staffActivity={staffActivity} flash={flash}/>;
-    return <DashboardHome username={username} onLogout={logout} owner={owner} profile={profile} pets={pets} customerAppointments={customerAppointments} medicalRecords={medicalRecords} incomingAppointment={incomingAppointment} upcomingAppointmentCount={upcomingAppointmentCount} paymentHistory={paymentHistory} flash={flash}/>;
+        dashboard = <AdminDashboard username={username} onLogout={logout} profile={profile} stats={adminStats} usersByRole={usersByRole} recentUsers={recentUsers} lowStockSupplies={lowStockSupplies} services={services} supplies={supplies} supplyOptions={supplyOptions} managedUsers={managedUsers} roles={roles} flash={flash}/>;
+    else if (role === 'clerk')
+        dashboard = <ClerkDashboard username={username} onLogout={logout} profile={profile} upcomingAppointments={upcomingAppointments} clerkHome={clerkHome} patientRecords={patientRecords} billings={billings} flash={flash} errors={errors}/>;
+    else if (role === 'veterinarian')
+        dashboard = <VeterinarianDashboard username={username} onLogout={logout} profile={profile} confirmedAppointments={confirmedAppointments} vetAppointments={vetAppointments} clinicToday={clinicToday} patientRecords={patientRecords} recordOptions={recordOptions} vetHome={vetHome} flash={flash}/>;
+    else if (role === 'owner')
+        dashboard = <OwnerDashboard username={username} onLogout={logout} profile={profile} ownerHome={ownerHome} petRecords={petRecords} recordAmendments={recordAmendments} salesReport={salesReport} staffActivity={staffActivity} flash={flash}/>;
+    else
+        dashboard = <DashboardHome username={username} onLogout={logout} owner={owner} profile={profile} pets={pets} customerAppointments={customerAppointments} medicalRecords={medicalRecords} incomingAppointment={incomingAppointment} upcomingAppointmentCount={upcomingAppointmentCount} paymentHistory={paymentHistory} flash={flash}/>;
+
+    return (<>
+        {dashboard}
+        {confirmingLogout && (<ConfirmDialog title="Log out?" icon="lock" confirmLabel="Yes, log out" busyLabel="Logging out…" busy={loggingOut} onConfirm={confirmLogout} onCancel={cancelLogout}>
+            Are you sure you want to log out?
+          </ConfirmDialog>)}
+    </>);
 }
 function DashboardHome({ username, onLogout, owner, profile, pets, customerAppointments, medicalRecords, incomingAppointment, upcomingAppointmentCount, paymentHistory, flash }) {
     return <CustomerDashboard username={username} onLogout={onLogout} owner={owner} profile={profile} pets={pets} customerAppointments={customerAppointments} medicalRecords={medicalRecords} incomingAppointment={incomingAppointment} upcomingAppointmentCount={upcomingAppointmentCount} paymentHistory={paymentHistory} flash={flash}/>;
