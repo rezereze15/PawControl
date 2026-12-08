@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdminServiceController;
+use App\Http\Controllers\AdminSupplyBatchController;
 use App\Http\Controllers\AdminSupplyController;
 use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\AppointmentController;
@@ -199,6 +200,15 @@ Route::middleware(['auth', 'auth.session', EnsurePasswordIsChanged::class, Ensur
         Route::post('/', [AdminSupplyController::class, 'store'])->name('store');
         Route::put('/{supply}', [AdminSupplyController::class, 'update'])->name('update');
         Route::patch('/{supply}/status', [AdminSupplyController::class, 'updateStatus'])->name('status');
+
+        // Batches: stock goes in, gets corrected or thrown out only here. {batch} must belong to {supply}.
+        Route::get('/{supply}/batches', [AdminSupplyBatchController::class, 'index'])->name('batches.index');
+        Route::post('/{supply}/batches', [AdminSupplyBatchController::class, 'store'])->name('batches.store');
+        Route::scopeBindings()->group(function (): void {
+            Route::put('/{supply}/batches/{batch}', [AdminSupplyBatchController::class, 'update'])->name('batches.update');
+            Route::post('/{supply}/batches/{batch}/adjust', [AdminSupplyBatchController::class, 'adjust'])->name('batches.adjust');
+            Route::post('/{supply}/batches/{batch}/dispose', [AdminSupplyBatchController::class, 'dispose'])->name('batches.dispose');
+        });
     });
 
     Route::get('/dashboard', [DashboardController::class, 'redirect'])

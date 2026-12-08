@@ -10,9 +10,11 @@ use App\Models\MedicalRecord;
 use App\Models\MedicalRecordAmendment;
 use App\Models\MedicalRecordFile;
 use App\Models\MedicalSupply;
+use App\Models\MedicalSupplyBatch;
 use App\Models\Pet;
 use App\Models\Role;
 use App\Models\Service;
+use App\Models\SupplyStockMovement;
 use App\Models\User;
 use App\Support\OwnerHome;
 use App\Support\PaymentHistory;
@@ -502,6 +504,29 @@ class DashboardController extends Controller
     }
 
     /**
+     * Batch facts for one row of the Manage Medical Supplies table, from its loaded batches
+     * (only those with items left and not disposed, next to be used first).
+     *
+     * @return array{usableBatches: int, nextExpiry: ?string, nextExpiryLabel: ?string, daysToNextExpiry: ?int, isExpiringSoon: bool, expiredQuantity: int}
+     */
+    private function supplyBatchFacts(MedicalSupply $supply): array
+    {
+        [$expired, $usable] = $supply->batches->partition(fn (MedicalSupplyBatch $batch) => $batch->isExpired());
+        $next = $usable->first(fn (MedicalSupplyBatch $batch) => $batch->expires_on !== null);
+        $days = $next?->daysUntilExpiry();
+
+        return [
+            'usableBatches' => $usable->count(),
+            'nextExpiry' => $next?->expires_on->toDateString(),
+            'nextExpiryLabel' => $next?->expires_on->format('M j, Y'),
+            'daysToNextExpiry' => $days,
+            'isExpiringSoon' => $days !== null && $days <= MedicalSupply::EXPIRING_SOON_DAYS,
+            // Past their date and still on the shelf: not counted, waiting to be disposed of.
+            'expiredQuantity' => (int) $expired->sum('quantity_left'),
+        ];
+    }
+
+    /**
      * Choices for the vet's diagnosis form: active services (with the supplies each one
      * normally uses, to pre-fill) and active supplies with their current stock.
      *
@@ -529,10 +554,13 @@ class DashboardController extends Controller
                         'quantity' => (int) $supply->pivot->quantity,
                     ])->values(),
                 ]),
+            // stock = usable stock only: expired batches can't be used on a patient.
             'supplies' => MedicalSupply::query()
+                ->select(['id', 'name', 'category', 'unit_of_measure', 'unit_price'])
+                ->withStock()
                 ->where('is_active', true)
                 ->orderBy('name')
-                ->get(['id', 'name', 'category', 'unit_of_measure', 'stock_quantity', 'unit_price'])
+                ->get()
                 ->map(fn (MedicalSupply $supply) => [
                     'id' => $supply->id,
                     'name' => $supply->name,
@@ -683,10 +711,12 @@ class DashboardController extends Controller
             ],
             // Most urgent first (lowest stock). The card shows the full count; the panel lists up to 5.
             'lowStockSupplies' => MedicalSupply::query()
+                ->select(['id', 'name', 'reorder_level', 'unit_of_measure'])
+                ->withStock()
                 ->lowStock()
                 ->orderBy('stock_quantity')
                 ->limit(5)
-                ->get(['id', 'name', 'stock_quantity', 'reorder_level', 'unit_of_measure'])
+                ->get()
                 ->map(fn (MedicalSupply $supply) => [
                     'id' => $supply->id,
                     'name' => $supply->name,
@@ -718,7 +748,11 @@ class DashboardController extends Controller
                     ]),
                 ]),
             // Full list for the Manage Medical Supplies page: active first, then A-Z.
+            // Stock is added by withStock(); the batches with items still on the shelf load in one extra query.
             'supplies' => MedicalSupply::query()
+                ->withStock()
+                ->withExists('batches as has_batches')
+                ->with(['batches' => fn ($query) => $query->whereNull('disposed_at')->where('quantity_left', '>', 0)->firstToExpireFirst()])
                 ->orderByDesc('is_active')
                 ->orderBy('name')
                 ->get()
@@ -733,11 +767,21 @@ class DashboardController extends Controller
                     'unitPrice' => $supply->unit_price,
                     'isActive' => $supply->is_active,
                     'isLowStock' => $supply->isLowStock(),
+                    // Unit can't change once there are batches (they're counted in it).
+                    'hasBatches' => (bool) $supply->has_batches,
+                    ...$this->supplyBatchFacts($supply),
                 ]),
             // Dropdown choices come from the model, so the page and the server always match.
             'supplyOptions' => [
                 'categories' => MedicalSupply::CATEGORIES,
                 'units' => MedicalSupply::UNITS,
+                'expiryRequiredCategories' => MedicalSupply::EXPIRY_REQUIRED_CATEGORIES,
+                'expiringSoonDays' => MedicalSupply::EXPIRING_SOON_DAYS,
+                'adjustReasons' => collect(SupplyStockMovement::REASONS)
+                    ->map(fn (string $label, string $value) => ['value' => $value, 'label' => $label])
+                    ->values(),
+                // The clinic's date, for date pickers: no future "received" date, no past expiry.
+                'today' => MedicalSupplyBatch::clinicToday()->toDateString(),
             ],
             'usersByRole' => $roleCounts
                 ->filter()

@@ -61,10 +61,10 @@ class BillingTest extends TestCase
         $vet = $this->user('veterinarian', ['name' => 'Haerin Kang']);
         $record = $this->record();
         $service = Service::create(['name' => 'Deworming', 'price' => 500, 'is_active' => true]);
-        $gauze = MedicalSupply::create([
+        $gauze = $this->supplyWithStock([
             'name' => 'Gauze', 'category' => 'Medication', 'unit_of_measure' => 'pcs',
-            'stock_quantity' => 10, 'reorder_level' => 1, 'unit_price' => 25, 'is_active' => true,
-        ]);
+            'reorder_level' => 1, 'unit_price' => 25, 'is_active' => true,
+        ], 10);
 
         $this->actingAs($vet)->put(route('medical-records.update', $record), $this->form([
             'services' => [$service->id],

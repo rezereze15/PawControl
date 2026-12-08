@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\MedicalSupply;
+use App\Models\MedicalSupplyBatch;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -57,24 +58,40 @@ class AdminSupplyManagementTest extends TestCase
 
         $syringe = $this->supply('Syringe 3ml');
         $this->assertNull($syringe->description, 'A blank description is saved as null.');
-        $this->assertSame(100, $syringe->stock_quantity);
         $this->assertSame('12.50', $syringe->unit_price);
         $this->assertTrue($syringe->is_active);
         $this->assertSame(9, MedicalSupply::query()->count());
+
+        // Its stock is its first batch, logged as received by the admin.
+        $this->assertSame(100, $syringe->stock_quantity);
+        $batch = $syringe->batches()->sole();
+        $this->assertSame([100, 100], [$batch->quantity_received, $batch->quantity_left]);
+        $line = $syringe->stockMovements()->sole();
+        $this->assertSame(['received', 100, $admin->id], [$line->type, $line->quantity_change, $line->user_id]);
     }
 
-    public function test_restocking_a_supply_clears_its_low_stock_alert(): void
+    public function test_stock_cannot_be_typed_in_only_received_as_a_batch(): void
     {
         $admin = $this->makeUser('admin');
         $suture = $this->supply('Absorbable Suture 3-0');
 
-        // Like the Edit form: everything keeps its value except the stock.
+        // An edit that tries to send a stock number saves the details but ignores the number.
         // Keeping its own name is not a duplicate.
         $this->actingAs($admin)
-            ->put(route('admin.supplies.update', $suture), $this->editForm($suture, ['stock_quantity' => 50]))
+            ->put(route('admin.supplies.update', $suture), $this->editForm($suture, ['stock_quantity' => 50, 'reorder_level' => 12]))
             ->assertSessionHasNoErrors()
             ->assertSessionHas('success', 'Absorbable Suture 3-0 was updated.');
 
+        $this->assertSame(12, $suture->fresh()->reorder_level);
+        $this->assertSame(3, $suture->fresh()->stock_quantity);
+
+        // Restocking is a new batch.
+        $this->actingAs($admin)
+            ->post(route('admin.supplies.batches.store', $suture), [
+                'quantity' => '47', 'received_on' => $this->today(), 'lot_number' => 'SU-2612',
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('success', 'Added 47 pcs of Absorbable Suture 3-0.');
         $this->assertSame(50, $suture->fresh()->stock_quantity);
 
         // The table badge and the Home "Low Stock Alerts" count both update (3 -> 2).
@@ -141,12 +158,12 @@ class AdminSupplyManagementTest extends TestCase
         $this->assertSame(8, MedicalSupply::query()->count());
     }
 
-    public function test_stock_reorder_level_and_price_are_validated(): void
+    public function test_first_batch_reorder_level_and_price_are_validated(): void
     {
         $admin = $this->makeUser('admin');
 
         // Counts: blank, half an item, negative, not a number, too high.
-        foreach (['stock_quantity', 'reorder_level'] as $field) {
+        foreach (['batch_quantity', 'reorder_level'] as $field) {
             foreach (['', '2.5', '-1', 'abc', '1000001'] as $badCount) {
                 $this->actingAs($admin)
                     ->post(route('admin.supplies.store'), $this->supplyData([$field => $badCount]))
@@ -163,11 +180,19 @@ class AdminSupplyManagementTest extends TestCase
 
         $this->assertSame(8, MedicalSupply::query()->count());
 
-        // 0 is fine: the supply is simply out of stock, which counts as low stock.
+        // A vaccine's first batch needs an expiration date; a consumable's doesn't.
         $this->actingAs($admin)
-            ->post(route('admin.supplies.store'), $this->supplyData(['stock_quantity' => '0']))
+            ->post(route('admin.supplies.store'), $this->supplyData(['category' => 'Vaccine']))
+            ->assertSessionHasErrors(['batch_expires_on' => 'An expiration date is required for Vaccine supplies.']);
+
+        // No first batch is fine: the supply starts at 0, which counts as low stock.
+        $this->actingAs($admin)
+            ->post(route('admin.supplies.store'), $this->supplyData(['first_batch' => false, 'batch_quantity' => '']))
             ->assertSessionHasNoErrors();
-        $this->assertTrue($this->supply('Syringe 3ml')->isLowStock());
+        $syringe = $this->supply('Syringe 3ml');
+        $this->assertSame(0, $syringe->stock_quantity);
+        $this->assertTrue($syringe->isLowStock());
+        $this->assertSame(0, $syringe->batches()->count());
     }
 
     public function test_admin_can_deactivate_and_reactivate_a_supply(): void
@@ -206,8 +231,10 @@ class AdminSupplyManagementTest extends TestCase
             $user = $this->makeUser($role);
 
             $this->actingAs($user)->post(route('admin.supplies.store'), $this->supplyData())->assertForbidden();
-            $this->actingAs($user)->put(route('admin.supplies.update', $gauze), $this->editForm($gauze, ['stock_quantity' => 0]))->assertForbidden();
+            $this->actingAs($user)->put(route('admin.supplies.update', $gauze), $this->editForm($gauze, ['reorder_level' => 0]))->assertForbidden();
             $this->actingAs($user)->patch(route('admin.supplies.status', $gauze), ['is_active' => false])->assertForbidden();
+            $this->actingAs($user)->getJson(route('admin.supplies.batches.index', $gauze))->assertForbidden();
+            $this->actingAs($user)->post(route('admin.supplies.batches.store', $gauze), ['quantity' => 5, 'received_on' => $this->today()])->assertForbidden();
         }
 
         // Nothing changed.
@@ -246,11 +273,22 @@ class AdminSupplyManagementTest extends TestCase
             'description' => 'Disposable 3ml syringe for injections.',
             'category' => 'Consumable',
             'unit_of_measure' => 'pcs',
-            'stock_quantity' => '100',
             'reorder_level' => '20',
             'unit_price' => '12.50',
+            // The form's "First batch" section (a consumable needs no expiration date).
+            'first_batch' => true,
+            'batch_quantity' => '100',
+            'batch_received_on' => $this->today(),
+            'batch_expires_on' => '',
+            'batch_lot_number' => '',
             ...$overrides,
         ];
+    }
+
+    /** The clinic's date (Asia/Manila), as the date pickers use. */
+    private function today(): string
+    {
+        return MedicalSupplyBatch::clinicToday()->toDateString();
     }
 
     /**
@@ -262,7 +300,7 @@ class AdminSupplyManagementTest extends TestCase
     private function editForm(MedicalSupply $supply, array $changes = []): array
     {
         return [
-            ...$supply->only(['name', 'description', 'category', 'unit_of_measure', 'stock_quantity', 'reorder_level', 'unit_price']),
+            ...$supply->only(['name', 'description', 'category', 'unit_of_measure', 'reorder_level', 'unit_price']),
             ...$changes,
         ];
     }

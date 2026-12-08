@@ -7,6 +7,7 @@ use App\Models\Billing;
 use App\Models\BillingItem;
 use App\Models\MedicalRecord;
 use App\Models\MedicalSupply;
+use App\Models\MedicalSupplyBatch;
 use App\Models\Pet;
 use App\Models\Role;
 use App\Models\Service;
@@ -43,7 +44,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Sales Reports are cached briefly (SalesReport::build): any change to what they read
         // makes the cached copies out of date, so a new payment or visit shows at once.
-        foreach ([Billing::class, BillingItem::class, MedicalRecord::class, MedicalSupply::class, Service::class, Appointment::class, Pet::class, User::class] as $model) {
+        foreach ([Billing::class, BillingItem::class, MedicalRecord::class, MedicalSupply::class, MedicalSupplyBatch::class, Service::class, Appointment::class, Pet::class, User::class] as $model) {
             $model::saved(fn () => SalesReport::forgetCache());
             $model::deleted(fn () => SalesReport::forgetCache());
         }

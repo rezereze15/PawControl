@@ -2,6 +2,8 @@
 
 namespace Tests;
 
+use App\Models\MedicalSupply;
+use App\Support\SupplyStock;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Testing\TestResponse;
@@ -25,5 +27,22 @@ abstract class TestCase extends BaseTestCase
             Header::PARTIAL_COMPONENT => $component,
             Header::PARTIAL_ONLY => implode(',', $props),
         ]);
+    }
+
+    /**
+     * A supply with $stock in one batch (no expiration date). Stock can't be typed in,
+     * so tests add it the way the clinic does: by receiving a batch.
+     *
+     * @param  array<string, mixed>  $attributes  the supply's own fields
+     */
+    protected function supplyWithStock(array $attributes, int $stock): MedicalSupply
+    {
+        $supply = MedicalSupply::create($attributes);
+
+        if ($stock > 0) {
+            SupplyStock::receive($supply, ['quantity' => $stock]);
+        }
+
+        return $supply;
     }
 }

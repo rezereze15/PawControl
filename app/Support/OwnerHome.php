@@ -231,10 +231,12 @@ final class OwnerHome
     private static function lowSupplies(): array
     {
         $low = MedicalSupply::query()
+            ->select(['id', 'name', 'unit_of_measure'])
+            ->withStock()
             ->lowStock()
             ->orderBy('stock_quantity')
             ->orderBy('name')
-            ->get(['id', 'name', 'stock_quantity', 'unit_of_measure']);
+            ->get();
 
         return [
             'count' => $low->count(),

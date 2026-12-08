@@ -360,6 +360,7 @@ final class SalesForecast
             ->pluck('used', 'medical_supply_id');
 
         $items = MedicalSupply::query()
+            ->withStock()
             ->whereIn('id', $used->keys())
             ->where('is_active', true)
             ->get()

@@ -4,25 +4,37 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\ManagedSupplyRequest;
 use App\Models\MedicalSupply;
+use App\Support\SupplyStock;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Admin: add, edit, activate and deactivate medical supplies. Supplies are never deleted;
- * deactivating hides them from low stock alerts but keeps their record.
+ * deactivating hides them from low stock alerts but keeps their record. Stock is not edited
+ * here: it comes from batches (AdminSupplyBatchController).
  */
 class AdminSupplyController extends Controller
 {
     public function store(ManagedSupplyRequest $request): RedirectResponse
     {
-        $supply = MedicalSupply::create([...$request->validated(), 'is_active' => true]);
+        // One transaction: the supply and its first batch are saved together, or neither is.
+        $supply = DB::transaction(function () use ($request): MedicalSupply {
+            $supply = MedicalSupply::create([...$request->supplyData(), 'is_active' => true]);
+
+            if ($batch = $request->firstBatch()) {
+                SupplyStock::receive($supply, $batch, (int) $request->user()->getAuthIdentifier());
+            }
+
+            return $supply;
+        });
 
         return back()->with('success', "{$supply->name} was added.");
     }
 
     public function update(ManagedSupplyRequest $request, MedicalSupply $supply): RedirectResponse
     {
-        $supply->update($request->validated());
+        $supply->update($request->supplyData());
 
         return back()->with('success', "{$supply->name} was updated.");
     }

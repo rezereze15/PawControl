@@ -13,6 +13,7 @@ use App\Models\Role;
 use App\Models\Service;
 use App\Services\SupabaseStorage;
 use App\Support\SalesReport;
+use App\Support\SupplyStock;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -90,7 +91,7 @@ class MedicalRecordController extends Controller
             $this->ensureHandledBy($record, $vetId);
 
             $this->syncServices($record, $validated['services'] ?? []);
-            $this->syncSupplies($record, $validated['supplies'] ?? []);
+            $this->syncSupplies($record, $validated['supplies'] ?? [], $vetId);
 
             $completing = $validated['status'] === MedicalRecord::STATUS_COMPLETED;
             $record->fill(array_intersect_key($validated, array_flip(UpdateMedicalRecordRequest::TEXT_FIELDS)));
@@ -228,17 +229,19 @@ class MedicalRecordController extends Controller
 
     /**
      * Save the supplies used and move stock by the difference from what was saved before:
-     * using more takes from stock, using fewer (or removing a supply) puts it back.
+     * using more takes from the batch that expires first (FEFO), using fewer (or removing a
+     * supply) gives it back to the batches it came from. Expired batches are never used.
      *
      * @param  list<array{id: int, quantity: int}>  $supplies
      */
-    private function syncSupplies(MedicalRecord $record, array $supplies): void
+    private function syncSupplies(MedicalRecord $record, array $supplies, int $vetId): void
     {
         $before = $record->supplies()->get()->keyBy('id');
         $after = collect($supplies)->mapWithKeys(fn (array $row) => [(int) $row['id'] => (int) $row['quantity']]);
         $ids = $before->keys()->merge($after->keys())->unique()->values();
 
-        // Lock the stock rows so two vets saving at once can't both take the last item.
+        // Lock the supply rows (and SupplyStock locks their batches) so two vets saving at once
+        // can't both take the last item.
         $stock = MedicalSupply::query()->whereIn('id', $ids)->lockForUpdate()->get()->keyBy('id');
         $errors = [];
 
@@ -247,15 +250,16 @@ class MedicalRecordController extends Controller
             $delta = $used - ($before->get($id)?->pivot->quantity ?? 0);
             $supply = $stock[$id];
 
-            if ($delta > 0 && $supply->stock_quantity < $delta) {
+            if ($delta > 0 && ! SupplyStock::takeForRecord($record, $supply, $delta, $vetId)) {
                 $index = $after->keys()->search($id);
-                $errors["supplies.{$index}.quantity"] = "Only {$supply->stock_quantity} {$supply->unit_of_measure} of {$supply->name} left in stock.";
+                $left = $supply->stock_quantity;
+                $errors["supplies.{$index}.quantity"] = "Only {$left} {$supply->unitLabel($left)} of {$supply->name} left in stock.";
 
                 continue;
             }
 
-            if ($delta !== 0) {
-                $supply->decrement('stock_quantity', $delta);
+            if ($delta < 0) {
+                SupplyStock::returnFromRecord($record, $supply, -$delta, $vetId);
             }
         }
 

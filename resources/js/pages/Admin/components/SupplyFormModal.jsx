@@ -1,25 +1,10 @@
-import { useEffect } from "react";
 import { useForm } from "@inertiajs/react";
-
-const input = "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800 focus:border-[#3b0f8c] focus:outline-none focus:ring-1 focus:ring-[#3b0f8c]";
-
-// Same sanity limit as the server (ManagedSupplyRequest).
-const MAX_COUNT = 1000000;
-
-function Field({ id, label, required, error, hint, children }) {
-    return (<div>
-      <label htmlFor={id} className="mb-1 block text-xs font-bold text-[#1a0a3c]">
-        {label} {required && <span className="text-red-500">*</span>}
-      </label>
-      {children}
-      {hint && !error && <p className="mt-1 text-[11px] text-gray-400">{hint}</p>}
-      {error && <p className="mt-1 text-xs text-red-600" role="alert">{error}</p>}
-    </div>);
-}
+import { unitLabel } from "../../shared/dashboard/units";
+import { Field, MAX_COUNT, ModalBackdrop, ModalHeader, inputClass as input, isWholeNumber, needsExpiry, useCloseOnEscape } from "./supplyFormParts";
 
 // Instant checks in the browser, so the admin sees mistakes before anything is sent.
 // The server (ManagedSupplyRequest) still checks everything, because the browser can be bypassed.
-function validate(data, otherNames) {
+function validate(data, otherNames, editing, options) {
     const errors = {};
     const name = data.name.trim();
     const price = String(data.unit_price).trim();
@@ -30,45 +15,60 @@ function validate(data, otherNames) {
     if (!data.category) errors.category = "Please choose a category.";
     if (!data.unit_of_measure) errors.unit_of_measure = "Please choose a unit.";
 
-    // Stock and reorder level are counts: whole numbers only (no "2.5 boxes").
-    for (const [field, label] of [["stock_quantity", "stock quantity"], ["reorder_level", "reorder level"]]) {
-        const value = String(data[field]).trim();
-        if (!value) errors[field] = `The ${label} is required.`;
-        else if (!/^\d+$/.test(value)) errors[field] = "Enter a whole number (0 or more).";
-        else if (Number(value) > MAX_COUNT) errors[field] = "That number is too high.";
-    }
+    // A count: whole numbers only (no "2.5 boxes").
+    const reorder = String(data.reorder_level).trim();
+    if (!reorder) errors.reorder_level = "The reorder level is required.";
+    else if (!isWholeNumber(reorder)) errors.reorder_level = "Enter a whole number (0 or more).";
+    else if (Number(reorder) > MAX_COUNT) errors.reorder_level = "That number is too high.";
 
     if (!price) errors.unit_price = "The unit price is required.";
     else if (!/^\d+(\.\d{1,2})?$/.test(price)) errors.unit_price = "Enter a valid amount with up to 2 decimals (e.g. 250 or 250.50).";
     else if (Number(price) > 99999999.99) errors.unit_price = "The price is too high.";
 
+    if (!editing && data.first_batch) {
+        const quantity = String(data.batch_quantity).trim();
+        if (!isWholeNumber(quantity) || Number(quantity) < 1) errors.batch_quantity = "Enter a whole number, 1 or more.";
+        else if (Number(quantity) > MAX_COUNT) errors.batch_quantity = "That number is too high.";
+        if (!data.batch_received_on) errors.batch_received_on = "The date received is required.";
+        if (!data.batch_expires_on && needsExpiry(data.category, options)) errors.batch_expires_on = `An expiration date is required for ${data.category} supplies.`;
+    }
+
     return errors;
 }
 
-/** Add (supply = null) or edit a medical supply, including its stock. New supplies start as Active. */
-export default function SupplyFormModal({ supply, supplies = [], options = {}, onClose }) {
+/**
+ * Add (supply = null) or edit a medical supply. There is no stock field: a new supply's stock
+ * is its optional first batch; an existing one's comes from Add batch / View batches.
+ */
+export default function SupplyFormModal({ supply, supplies = [], options = {}, onClose, onAddBatch, onViewBatches }) {
     const editing = Boolean(supply);
     const form = useForm({
         name: supply?.name ?? "",
         category: supply?.category ?? "",
         unit_of_measure: supply?.unitOfMeasure ?? "",
         description: supply?.description ?? "",
-        stock_quantity: supply?.stockQuantity ?? "",
         reorder_level: supply?.reorderLevel ?? 10, // same default as the database
         unit_price: supply?.unitPrice ?? "",
+        // Add only: the "First batch" section.
+        ...(editing ? {} : {
+            first_batch: true,
+            batch_quantity: "",
+            batch_expires_on: "",
+            batch_lot_number: "",
+            batch_received_on: options.today ?? "",
+        }),
     });
     // Names already used by OTHER supplies (lower-case), for the instant duplicate check.
     const otherNames = supplies.filter((s) => s.id !== supply?.id).map((s) => s.name.toLowerCase());
+    // Batches are counted in the unit, so it can't change once there are any.
+    const unitLocked = editing && supply.hasBatches;
+    const expiryRequired = needsExpiry(form.data.category, options);
 
-    useEffect(() => {
-        const onKeyDown = (event) => event.key === "Escape" && !form.processing && onClose();
-        window.addEventListener("keydown", onKeyDown);
-        return () => window.removeEventListener("keydown", onKeyDown);
-    }, [form.processing, onClose]);
+    useCloseOnEscape(onClose, form.processing);
 
     function submit(event) {
         event.preventDefault();
-        const errors = validate(form.data, otherNames);
+        const errors = validate(form.data, otherNames, editing, options);
         form.clearErrors();
         if (Object.keys(errors).length > 0) {
             form.setError(errors);
@@ -80,20 +80,11 @@ export default function SupplyFormModal({ supply, supplies = [], options = {}, o
     }
 
     const set = (field) => (event) => form.setData(field, event.target.value);
+    const unit = form.data.unit_of_measure;
 
-    return (<div className="paw-modal-backdrop" onMouseDown={(event) => {
-            if (event.target === event.currentTarget && !form.processing) onClose();
-        }}>
-      <form onSubmit={submit} role="dialog" aria-modal="true" aria-labelledby="supply-form-title" className="paw-pet-modal" style={{ width: "min(100%, 560px)" }} noValidate>
-        <header className="paw-pet-modal-header">
-          <div>
-            <h2 id="supply-form-title" className="text-xl font-extrabold text-[#1a0a3c]">{editing ? "Edit Supply" : "Add New Supply"}</h2>
-            <p className="text-xs text-gray-500">{editing ? `Update ${supply.name}'s details and stock.` : "New supplies start as Active."}</p>
-          </div>
-          <button type="button" onClick={onClose} disabled={form.processing} aria-label="Close" className="rounded-xl p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-violet-500">
-            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" strokeLinecap="round"/></svg>
-          </button>
-        </header>
+    return (<ModalBackdrop onClose={onClose} busy={form.processing}>
+      <form onSubmit={submit} role="dialog" aria-modal="true" aria-labelledby="supply-form-title" className="paw-pet-modal" style={{ width: "min(100%, 580px)" }} noValidate>
+        <ModalHeader id="supply-form-title" title={editing ? "Edit Supply" : "Add New Supply"} subtitle={editing ? `Update ${supply.name}'s details. Stock changes through batches.` : "New supplies start as Active. Their stock comes from batches."} onClose={onClose} busy={form.processing}/>
 
         <div className="paw-pet-modal-body flex flex-col gap-4">
           <Field id="supply-name" label="Supply Name" required error={form.errors.name}>
@@ -106,8 +97,8 @@ export default function SupplyFormModal({ supply, supplies = [], options = {}, o
                 {(options.categories ?? []).map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </Field>
-            <Field id="supply-unit" label="Unit" required error={form.errors.unit_of_measure}>
-              <select id="supply-unit" className={input} value={form.data.unit_of_measure} onChange={set("unit_of_measure")} required>
+            <Field id="supply-unit" label="Unit" required error={form.errors.unit_of_measure} hint={unitLocked ? `Locked: this supply's batches are counted in ${supply.unitOfMeasure}.` : null}>
+              <select id="supply-unit" className={input} value={form.data.unit_of_measure} onChange={set("unit_of_measure")} disabled={unitLocked} required>
                 <option value="" disabled>Choose a unit</option>
                 {(options.units ?? []).map((u) => <option key={u} value={u}>{u}</option>)}
               </select>
@@ -117,16 +108,56 @@ export default function SupplyFormModal({ supply, supplies = [], options = {}, o
             <textarea id="supply-description" rows={2} className={input} value={form.data.description} onChange={set("description")} maxLength={255}/>
           </Field>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field id="supply-stock" label="Stock Quantity" required error={form.errors.stock_quantity} hint={editing ? "Update this when new stock arrives or items are used up." : null}>
-              <input id="supply-stock" type="number" inputMode="numeric" min="0" step="1" className={input} value={form.data.stock_quantity} onChange={set("stock_quantity")} placeholder="0" required/>
-            </Field>
             <Field id="supply-reorder" label="Reorder Level" required error={form.errors.reorder_level} hint="Low stock alert at or below this number.">
               <input id="supply-reorder" type="number" inputMode="numeric" min="0" step="1" className={input} value={form.data.reorder_level} onChange={set("reorder_level")} required/>
             </Field>
+            <Field id="supply-price" label="Unit Price (₱)" required error={form.errors.unit_price} hint="Selling price used in billing.">
+              <input id="supply-price" type="number" inputMode="decimal" min="0" step="0.01" className={input} value={form.data.unit_price} onChange={set("unit_price")} placeholder="0.00" required/>
+            </Field>
           </div>
-          <Field id="supply-price" label="Unit Price (₱)" required error={form.errors.unit_price}>
-            <input id="supply-price" type="number" inputMode="decimal" min="0" step="0.01" className={input} value={form.data.unit_price} onChange={set("unit_price")} placeholder="0.00" required/>
-          </Field>
+
+          {editing ? (<div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gray-200 bg-gray-50 p-4">
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-gray-600">Stock (calculated, can't be edited)</p>
+                <p className={`mt-1 text-xl font-extrabold ${supply.isLowStock ? "text-[#c2410c]" : "text-[#1a0a3c]"}`}>
+                  {supply.stockQuantity.toLocaleString()} {unitLabel(supply.unitOfMeasure, supply.stockQuantity)}
+                </p>
+                <p className="text-xs text-gray-600">
+                  From {supply.usableBatches === 1 ? "1 usable batch" : `${supply.usableBatches} usable batches`}.
+                  {supply.expiredQuantity > 0 && ` ${supply.expiredQuantity} expired ${unitLabel(supply.unitOfMeasure, supply.expiredQuantity)} aren't counted.`}
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <button type="button" onClick={onViewBatches} className="rounded-lg border border-violet-300 bg-white px-3 py-2 text-xs font-bold text-[#3b0f8c] hover:bg-violet-50">View batches</button>
+                <button type="button" onClick={onAddBatch} className="rounded-lg bg-[#1a0a3c] px-3 py-2 text-xs font-bold text-white hover:bg-[#2d0a6e]">+ Add batch</button>
+              </div>
+            </div>) : (<fieldset className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-gray-50 p-4">
+              <legend className="sr-only">First batch</legend>
+              <div>
+                <h3 className="text-sm font-extrabold text-[#1a0a3c]">First batch</h3>
+                <p className="text-xs text-gray-600">There's no Stock field: stock starts from this batch.</p>
+              </div>
+              <label className="flex items-center gap-2 text-sm font-semibold text-[#1a0a3c]">
+                <input type="checkbox" checked={form.data.first_batch} onChange={(event) => form.setData("first_batch", event.target.checked)} className="h-4 w-4 accent-[#3b0f8c]"/>
+                Add the first batch now
+              </label>
+              {form.data.first_batch ? (<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <Field id="batch-quantity" label={`Quantity received${unit ? ` (${unitLabel(unit, 2)})` : ""}`} required error={form.errors.batch_quantity}>
+                    <input id="batch-quantity" type="number" inputMode="numeric" min="1" step="1" className={input} value={form.data.batch_quantity} onChange={set("batch_quantity")} required/>
+                  </Field>
+                  <Field id="batch-expires" label="Expiration date" required={expiryRequired} error={form.errors.batch_expires_on} hint={form.data.category ? (expiryRequired ? `Required for ${form.data.category}.` : `Optional for ${form.data.category}. Leave empty if it doesn't expire.`) : null}>
+                    <input id="batch-expires" type="date" min={options.today} className={input} value={form.data.batch_expires_on} onChange={set("batch_expires_on")}/>
+                  </Field>
+                  <Field id="batch-lot" label="Lot / batch number" error={form.errors.batch_lot_number} hint="Optional. From the supplier's label.">
+                    <input id="batch-lot" className={input} value={form.data.batch_lot_number} onChange={set("batch_lot_number")} maxLength={50} autoComplete="off"/>
+                  </Field>
+                  <Field id="batch-received" label="Date received" required error={form.errors.batch_received_on}>
+                    <input id="batch-received" type="date" max={options.today} className={input} value={form.data.batch_received_on} onChange={set("batch_received_on")} required/>
+                  </Field>
+                </div>) : (<p className="rounded-xl border border-orange-200 bg-orange-50 px-3 py-2 text-xs text-orange-800">
+                  The supply starts with 0 stock and shows as Low stock. Use <strong>+ Add Batch</strong> when the delivery arrives.
+                </p>)}
+            </fieldset>)}
         </div>
 
         <footer className="paw-pet-modal-footer">
@@ -136,5 +167,5 @@ export default function SupplyFormModal({ supply, supplies = [], options = {}, o
           </button>
         </footer>
       </form>
-    </div>);
+    </ModalBackdrop>);
 }
