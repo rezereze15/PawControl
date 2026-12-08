@@ -181,7 +181,7 @@ export default function ServicesCarousel({ services = [], icon, picked = null })
                 {/* Icon tiles alternate lavender / gold, like the features card. */}
                 <div className={`flex w-full flex-col gap-3 rounded-[22px] border border-[rgb(25_4_63/0.06)] p-7 outline-3 outline-offset-4 [transition:box-shadow_250ms_ease-out,border-color_250ms_ease-out,background-color_250ms_ease-out,outline-color_300ms_ease-out] ${i % count === highlighted ? 'bg-[#faf7ff] outline-[#ffbb50]' : 'bg-white outline-transparent'} text-left shadow-[0_1px_2px_rgb(25_4_63/0.05),0_18px_40px_-20px_rgb(25_4_63/0.25)] hover:border-[rgb(25_4_63/0.2)] hover:bg-[#faf7ff] hover:shadow-[0_1px_2px_rgb(25_4_63/0.05),0_18px_40px_-20px_rgb(25_4_63/0.25),0_0_0_2px_rgb(25_4_63/0.08),0_0_36px_2px_rgb(25_4_63/0.15)] max-[640px]:p-6`}>
                   <div className={`flex size-14 shrink-0 items-center justify-center rounded-2xl ${i % count % 2 ? 'bg-[#FEF3C7]' : 'bg-[#EDE9F8]'}`}>
-                    <img src={icon} alt="" draggable={false} className="size-8 object-contain"/>
+                    <img loading="lazy" src={icon} alt="" draggable={false} className="size-8 object-contain"/>
                   </div>
                   <h3 className="text-[22px] leading-[1.3] font-bold text-[#111827]">{service.name}</h3>
                   <p className="text-[16px] leading-normal text-[#333]">{service.description}</p>

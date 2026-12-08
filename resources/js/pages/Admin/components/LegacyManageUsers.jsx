@@ -223,7 +223,7 @@ function LegacyManageUsers({}) {
                 <td className="px-6 py-4">
                   <div className="flex items-center gap-3">
                     <div className="w-9 h-9 rounded-full bg-gray-200 overflow-hidden flex-shrink-0">
-                      {u.photo ? (<img src={u.photo} alt={u.name} className="w-full h-full object-cover"/>) : (<div className="w-full h-full flex items-center justify-center text-gray-500 font-bold text-sm">
+                      {u.photo ? (<img loading="lazy" src={u.photo} alt={u.name} className="w-full h-full object-cover"/>) : (<div className="w-full h-full flex items-center justify-center text-gray-500 font-bold text-sm">
                           {u.name[0]}
                         </div>)}
                     </div>

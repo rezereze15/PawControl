@@ -23,7 +23,7 @@ class CustomerFaqChatTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['services.gemini.key' => 'test-key', 'services.gemini.model' => 'gemini-flash-latest', 'services.gemini.fallback_model' => null]);
+        config(['services.gemini.key' => 'test-key', 'services.gemini.customer_key' => null, 'services.gemini.model' => 'gemini-flash-latest', 'services.gemini.fallback_model' => null]);
         Sleep::fake();
     }
 

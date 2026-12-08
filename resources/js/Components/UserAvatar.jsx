@@ -11,7 +11,7 @@ export default function UserAvatar({ photoUrl, name, className = "", textClassNa
     useEffect(() => setFailed(false), [photoUrl]);
 
     if (photoUrl && !failed) {
-        return <img src={photoUrl} alt="" onError={() => setFailed(true)} className={`block h-full w-full object-cover ${className}`}/>;
+        return <img loading="lazy" src={photoUrl} alt="" onError={() => setFailed(true)} className={`block h-full w-full object-cover ${className}`}/>;
     }
 
     return (<span aria-hidden="true" className={`flex h-full w-full items-center justify-center bg-[#6d5bd0] font-bold uppercase text-white ${textClassName} ${className}`}>

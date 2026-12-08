@@ -191,7 +191,7 @@ function AppointmentStep5({ owner, pets = [], data, processing, onBack, onDone, 
         <div className="pointer-events-none absolute -top-16 -right-10 size-48 rounded-full bg-[radial-gradient(closest-side,rgb(255_187_80/0.28),transparent)]" aria-hidden="true"/>
         <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">
-            <img src={pet?.photoUrl || leanPhoto} alt="" className="size-16 flex-none rounded-full object-cover ring-2 ring-[#ffbb50] ring-offset-2 ring-offset-[#19043f]"/>
+            <img loading="lazy" src={pet?.photoUrl || leanPhoto} alt="" className="size-16 flex-none rounded-full object-cover ring-2 ring-[#ffbb50] ring-offset-2 ring-offset-[#19043f]"/>
             <div className="min-w-0">
               <p className="text-xs font-semibold uppercase tracking-[0.08em] text-[#ffbb50]">{data.service_type || "Service not selected"}</p>
               <p className="truncate text-2xl font-extrabold leading-tight">{pet?.name || "No pet selected"}</p>

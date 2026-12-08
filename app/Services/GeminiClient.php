@@ -3,10 +3,10 @@
 namespace App\Services;
 
 use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Sleep;
 
 /**
  * A small client for the Google Gemini API (generateContent), used with the free tier
@@ -21,6 +21,19 @@ class GeminiClient
 
     /** Wait before retrying a busy (503) model, in milliseconds. */
     public const RETRY_MS = 1500;
+
+    /**
+     * The most one answer may take, every try and model included, in seconds. PHP stops a
+     * request at max_execution_time (30 s; on Windows that counts time spent waiting too),
+     * so this leaves room for building the report and sending the page.
+     */
+    public const BUDGET_SECONDS = 24;
+
+    /** The most one try may wait, so a slow model leaves time for the fallback. */
+    public const TRY_SECONDS = 14;
+
+    /** A try isn't started with less time than this left. */
+    public const MIN_TRY_SECONDS = 4;
 
     /** @param  string|null  $key  an API key other than the main one (null: GEMINI_API_KEY) */
     public function __construct(private readonly ?string $key = null) {}
@@ -114,7 +127,7 @@ class GeminiClient
             throw new GeminiException(GeminiException::NOT_CONFIGURED);
         }
 
-        $request = Http::timeout(30)
+        $request = Http::connectTimeout(5)
             ->acceptJson()
             ->withHeaders(['x-goog-api-key' => (string) $this->apiKey()]);
 
@@ -127,26 +140,58 @@ class GeminiClient
             (string) config('services.gemini.fallback_model'),
         ])));
 
-        /** @var Response $response */
-        foreach ($models as $model) {
-            try {
-                $response = $request
-                    ->retry(2, self::RETRY_MS, fn ($e) => $e instanceof RequestException && $e->response->status() === 503, throw: false)
-                    ->post(sprintf(self::ENDPOINT, rawurlencode($model)), $body);
-            } catch (ConnectionException $e) {
-                Log::warning('Gemini could not be reached.', ['error' => $e->getMessage()]);
+        // Every try on every model shares one budget, so the page gets a "busy" answer
+        // instead of PHP killing the request at max_execution_time.
+        $deadline = microtime(true) + self::BUDGET_SECONDS;
 
-                throw new GeminiException(GeminiException::FAILED, 'Gemini could not be reached.');
+        /** @var Response|null $response */
+        $response = null;
+
+        foreach ($models as $model) {
+            for ($try = 1; $try <= 2; $try++) {
+                $left = $deadline - microtime(true);
+
+                if ($left < self::MIN_TRY_SECONDS) {
+                    break 2;
+                }
+
+                try {
+                    $response = $request
+                        ->timeout((int) min(self::TRY_SECONDS, floor($left)))
+                        ->post(sprintf(self::ENDPOINT, rawurlencode($model)), $body);
+                } catch (ConnectionException $e) {
+                    if (! self::timedOut($e)) {
+                        Log::warning('Gemini could not be reached.', ['error' => $e->getMessage()]);
+
+                        throw new GeminiException(GeminiException::FAILED, 'Gemini could not be reached.');
+                    }
+
+                    // Too slow: give the (lighter) next model the time that is left.
+                    Log::info('Gemini model too slow.', ['model' => $model]);
+                    $response = null;
+
+                    continue 2;
+                }
+
+                // Only a busy (503) model is worth a second try; 429 means its limit is used up.
+                if ($response->status() !== 503 || $try === 2
+                    || $deadline - microtime(true) < self::MIN_TRY_SECONDS + self::RETRY_MS / 1000) {
+                    break;
+                }
+
+                Sleep::for(self::RETRY_MS)->milliseconds();
             }
 
-            if (! in_array($response->status(), [429, 503], true)) {
+            if ($response !== null && ! in_array($response->status(), [429, 503], true)) {
                 break;
             }
 
-            Log::info('Gemini model busy.', ['model' => $model, 'status' => $response->status()]);
+            if ($response !== null) {
+                Log::info('Gemini model busy.', ['model' => $model, 'status' => $response->status()]);
+            }
         }
 
-        if (in_array($response->status(), [429, 503], true)) {
+        if ($response === null || in_array($response->status(), [429, 503], true)) {
             throw new GeminiException(GeminiException::BUSY);
         }
 
@@ -163,5 +208,11 @@ class GeminiClient
             ->pluck('text')
             ->filter(fn ($value) => is_string($value))
             ->implode('');
+    }
+
+    /** Whether the request gave up waiting (cURL error 28), not that Google was unreachable. */
+    private static function timedOut(ConnectionException $e): bool
+    {
+        return str_contains($e->getMessage(), 'cURL error 28') || str_contains(strtolower($e->getMessage()), 'timed out');
     }
 }

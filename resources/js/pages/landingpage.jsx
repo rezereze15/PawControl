@@ -7,9 +7,9 @@ import { Link, router, usePage } from '@inertiajs/react';
 import { useCallback, useEffect, useState } from 'react';
 import AuthModal, { AUTH_VIEWS } from '@/Components/AuthModal';
 import PawBackdrop from '@/Components/PawBackdrop';
-import petImage from '../imports/landingpagepet.png';
-import logoName from '../imports/Bigpaw_logoname-removebg-preview.png';
-import pawLogo from '../imports/pawlogo.png';
+import petImage from '../imports/landingpagepet.webp';
+import logoName from '../imports/Bigpaw_logoname-removebg-preview.webp';
+import pawLogo from '../imports/pawlogo.webp';
 
 /*
  * Landing page, styled with Tailwind classes.
@@ -191,7 +191,7 @@ export default function App({ services = [], authModal = null, maskedEmail, rese
       <section className="relative z-[1] px-[4.4%] pb-6 max-[640px]:px-[18px] max-[640px]:pb-5">
         <div className="mx-auto grid min-h-[320px] max-w-[1700px] grid-cols-[repeat(4,1fr)] rounded-[32px] border border-[rgb(25_4_63/0.06)] bg-white/92 px-12 py-[52px] shadow-[0_1px_2px_rgb(25_4_63/0.05),0_24px_60px_-18px_rgb(25_4_63/0.22)] backdrop-blur-[6px] max-[900px]:grid-cols-[repeat(2,1fr)] max-[640px]:grid-cols-[1fr] max-[640px]:rounded-[22px] max-[640px]:px-4 max-[640px]:py-[22px]">
           <FeatureItem icon={<CalendarIcon color="#4C2F97"/>} bg="#EDE9F8" title="Easy Booking" desc="Book appointment in just a few clicks"/>
-          <FeatureItem icon={<img src={pawLogo} alt=""/>} bg="#FEF3C7" title="Pet Management" desc="Keep all your pet's information organized"/>
+          <FeatureItem icon={<img loading="lazy" src={pawLogo} alt=""/>} bg="#FEF3C7" title="Pet Management" desc="Keep all your pet's information organized"/>
           <FeatureItem icon={<BellIcon color="#4C2F97"/>} bg="#EDE9F8" title="Reminders" desc="Get notified so you never miss an appointment"/>
           <FeatureItem icon={<ShieldIcon color="#F59E0B"/>} bg="#FEF3C7" title="Secure & Reliable" desc="Your data is safe with us"/>
         </div>
@@ -206,7 +206,7 @@ export default function App({ services = [], authModal = null, maskedEmail, rese
         <div className="flex flex-wrap items-start justify-between max-[640px]:flex-col max-[640px]:items-center max-[640px]:gap-3">
           <ProcessStep n={1} icon={<PersonIcon />} bg="#EDE9F8" label="Owner Details" desc="Enter the owner details"/>
           <Dash />
-          <ProcessStep n={2} icon={<img src={pawLogo} alt=""/>} bg="#FEF3C7" label="Pet Information" desc="Enter pet information such as species, breed, etc."/>
+          <ProcessStep n={2} icon={<img loading="lazy" src={pawLogo} alt=""/>} bg="#FEF3C7" label="Pet Information" desc="Enter pet information such as species, breed, etc."/>
           <Dash />
           <ProcessStep n={3} icon={<CalendarIcon color="#4C2F97" size={36}/>} bg="#EDE9F8" label="Select The Date & Service" desc="Select the time & date and the service for your appointment"/>
           <Dash />
@@ -255,7 +255,7 @@ export default function App({ services = [], authModal = null, maskedEmail, rese
         <div className="mx-auto grid max-w-[1200px] grid-cols-[2fr_1fr_1.5fr_1.5fr] gap-8 max-[900px]:grid-cols-[1fr_1fr] max-[640px]:grid-cols-[1fr]">
           <div>
             <a href="/" className="mb-2 flex shrink-0 items-center gap-2 text-[1.15rem] text-white no-underline">
-              <img src={logoName} alt="PawControl" className="h-8 w-auto object-contain"/>
+              <img loading="lazy" src={logoName} alt="PawControl" className="h-8 w-auto object-contain"/>
             </a>
             <p className="mt-2 text-[0.85rem] leading-[1.6] opacity-75">Better care, Happier pets</p>
             <p className="mt-2 text-[0.85rem] leading-[1.6] opacity-75">©2026 PawControl All rights reserved.</p>

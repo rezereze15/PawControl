@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { router } from '@inertiajs/react';
-import clinicLogo from '../../../imports/BIGPAW_LOGO-removebg-preview.png';
+import clinicLogo from '../../../imports/BIGPAW_LOGO-removebg-preview.webp';
 import { CLINIC_INFO } from '../../shared/dashboard/data';
 import ConfirmDialog from '../../Veterinarian/components/ConfirmDialog';
 

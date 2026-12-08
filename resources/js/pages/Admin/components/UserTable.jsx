@@ -71,7 +71,7 @@ export default function UserTable({ users, roleLabels, currentUserId, onEdit, on
               <td className="px-6 py-4">
                 <div className="flex items-center gap-3">
                   <div className="h-9 w-9 flex-shrink-0 overflow-hidden rounded-full bg-gray-200">
-                    {u.photoUrl ? <img src={u.photoUrl} alt="" className="h-full w-full object-cover"/> : <div className="flex h-full w-full items-center justify-center text-sm font-bold text-gray-500">{u.name?.[0] ?? "?"}</div>}
+                    {u.photoUrl ? <img loading="lazy" src={u.photoUrl} alt="" className="h-full w-full object-cover"/> : <div className="flex h-full w-full items-center justify-center text-sm font-bold text-gray-500">{u.name?.[0] ?? "?"}</div>}
                   </div>
                   <div className="min-w-0">
                     <p className="font-semibold text-[#1a0a3c]">{u.name}{isSelf && <span className="ml-1.5 text-[10px] font-bold uppercase text-violet-500">You</span>}</p>

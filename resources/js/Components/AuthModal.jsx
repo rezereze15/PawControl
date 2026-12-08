@@ -7,8 +7,8 @@ import LoginPanel from '@/Components/LoginPanel';
 import RegisterForm from '@/Components/RegisterForm';
 import ResetPasswordForm from '@/Components/ResetPasswordForm';
 import { ui } from '@/Components/authStyles';
-import dogImage from '../imports/logindog.png';
-import registerCatImage from '../imports/registerCat.png';
+import dogImage from '../imports/logindog.webp';
+import registerCatImage from '../imports/registerCat.webp';
 
 /** Every view the auth modal can show (also the values of the server's `authModal` prop). */
 export const AUTH_VIEWS = ['login', 'register', 'verify', 'forgot', 'forgot-code', 'reset'];

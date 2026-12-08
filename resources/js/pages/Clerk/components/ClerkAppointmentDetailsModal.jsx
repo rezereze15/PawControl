@@ -46,7 +46,7 @@ function ProofPreview({ appointment }) {
           <svg className="h-10 w-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 14h6M9 17h4" strokeLinecap="round"/></svg>
           <span className="text-sm font-semibold">PDF receipt</span>
         </div>) : failed ? (<p className="flex h-56 w-full items-center justify-center rounded-xl bg-red-50 px-4 text-center text-sm text-red-700">The image could not be loaded. Try “View full size”.</p>) : (<a href={appointment.proofUrl} target="_blank" rel="noopener noreferrer" className="block w-full">
-          <img src={appointment.proofUrl} alt={`Proof of payment for reference ${appointment.referenceNumber}`} onError={() => setFailed(true)} className="max-h-72 w-full rounded-xl bg-violet-50 object-contain"/>
+          <img loading="lazy" src={appointment.proofUrl} alt={`Proof of payment for reference ${appointment.referenceNumber}`} onError={() => setFailed(true)} className="max-h-72 w-full rounded-xl bg-violet-50 object-contain"/>
         </a>)}
       <a href={appointment.proofUrl} target="_blank" rel="noopener noreferrer" className="rounded-lg bg-paw-blue px-6 py-2 text-xs font-bold text-white transition hover:bg-paw-blue-dark focus:outline-none focus:ring-2 focus:ring-violet-300">
         View full size

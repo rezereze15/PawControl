@@ -1,5 +1,5 @@
 import { cx, ui } from '@/Components/authStyles';
-import logoBadge from '../imports/BIGPAW_LOGO-removebg-preview.png';
+import logoBadge from '../imports/BIGPAW_LOGO-removebg-preview.webp';
 
 /**
  * The split auth card: photo panel (badge + caption) on the left, heading + form on

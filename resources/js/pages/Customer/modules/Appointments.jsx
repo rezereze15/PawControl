@@ -154,7 +154,7 @@ function CustomerAppointments({ appointments = [], onBookAppointment }) {
                                     </td>
                                     <td className="px-5 py-4">
                                         <div className="flex items-center gap-3">
-                                            <img src={appointment.photoUrl || leanPhoto} alt={`${appointment.pet} profile`} className="h-10 w-10 flex-shrink-0 rounded-full object-cover" />
+                                            <img loading="lazy" src={appointment.photoUrl || leanPhoto} alt={`${appointment.pet} profile`} className="h-10 w-10 flex-shrink-0 rounded-full object-cover" />
                                             <div className="min-w-0"><p className="truncate font-bold text-[#1a0a3c]">{appointment.pet}</p><p className="truncate text-xs text-gray-400">{[appointment.species, appointment.breed].filter(Boolean).join(" · ") || "Pet"}</p></div>
                                         </div>
                                     </td>

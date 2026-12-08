@@ -2,6 +2,7 @@ import { formatPetAge } from "../../shared/dashboard/petAge";
 import { useEffect, useState } from "react";
 import { useForm } from "@inertiajs/react";
 import { leanPhoto } from "../../shared/dashboard/assets";
+import { shrinkImage } from "@/lib/shrinkImage";
 
 function PetDetailsModal({ pet, onClose }) {
     const form = useForm({ photo: null });
@@ -73,8 +74,8 @@ function PetDetailsModal({ pet, onClose }) {
                                     <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 7h3l1.5-2h7L17 7h3v12H4z" strokeLinejoin="round"/><circle cx="12" cy="13" r="3.5"/></svg>
                                     {photoPreview ? "Choose another" : "Change photo"}
                                 </label>
-                                <input id="pet-profile-photo" className="sr-only" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" onChange={(event) => {
-                                    const file = event.target.files?.[0] ?? null;
+                                <input id="pet-profile-photo" className="sr-only" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" onChange={async (event) => {
+                                    const file = await shrinkImage(event.target.files?.[0] ?? null);
                                     form.setData("photo", file);
                                     form.clearErrors("photo");
                                     setPhotoPreview(file ? URL.createObjectURL(file) : null);

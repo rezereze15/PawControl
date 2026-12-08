@@ -117,7 +117,7 @@ function AppointmentStep4({ data, setData, errors, onNext, onBack }) {
               <p className="text-xs text-white/70">Down payment · refundable only if the clinic is at fault</p>
             </div>
             <div className="relative rounded-2xl bg-white p-3 shadow-[0_12px_30px_-12px_rgb(0_0_0/0.5)]">
-              <img src={qrCode} alt="Payment QR code for Big Paw's Clinic (for test only)" className="size-44 object-contain sm:size-48"/>
+              <img loading="lazy" src={qrCode} alt="Payment QR code for Big Paw's Clinic (for test only)" className="size-44 object-contain sm:size-48"/>
               <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 rounded-full bg-[#ffbb50] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.08em] whitespace-nowrap text-[#19043f] shadow-sm">
                 For test only
               </span>

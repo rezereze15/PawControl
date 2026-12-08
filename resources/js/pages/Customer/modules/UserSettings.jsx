@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useForm } from "@inertiajs/react";
 import { PersonIcon } from "../../shared/dashboard/Icons";
 import UserAvatar from "@/Components/UserAvatar";
+import { shrinkImage } from "@/lib/shrinkImage";
 import PasswordRequirements, { PASSWORD_POPUP_GROUP, PASSWORD_WEAK_MESSAGE, passwordIsStrong } from "@/Components/PasswordRequirements";
 
 const ROLE_LABELS = { admin: "Admin", owner: "Clinic Owner", veterinarian: "Veterinarian", clerk: "Clerk", customer: "Pet Owner" };
@@ -48,14 +49,16 @@ export default function UserSettings({ profile = {} }) {
         if (preview) URL.revokeObjectURL(preview);
     }, [preview]);
 
-    function choosePhoto(event) {
-        const file = event.target.files?.[0];
+    async function choosePhoto(event) {
+        const picked = event.target.files?.[0];
         event.target.value = "";
-        if (!file) return;
-        if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+        if (!picked) return;
+        if (!["image/jpeg", "image/png", "image/webp"].includes(picked.type)) {
             photo.setError("photo", "Please choose a JPG, PNG or WebP image.");
             return;
         }
+        // Shrink first, so a large phone photo is resized instead of rejected.
+        const file = await shrinkImage(picked);
         if (file.size > 5 * 1024 * 1024) {
             photo.setError("photo", "The photo must be 5 MB or smaller.");
             return;

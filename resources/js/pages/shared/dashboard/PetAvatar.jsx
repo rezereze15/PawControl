@@ -15,7 +15,7 @@ export function PetAvatar({ name, photo, size = "md", }) {
     const bg = colors[name.charCodeAt(0) % colors.length];
     if (photo && photo !== failedPhoto) {
         return (<div className={`${dim} rounded-full overflow-hidden flex-shrink-0`}>
-        <img src={photo} alt={name} onError={() => setFailedPhoto(photo)} className="w-full h-full object-cover"/>
+        <img loading="lazy" src={photo} alt={name} onError={() => setFailedPhoto(photo)} className="w-full h-full object-cover"/>
       </div>);
     }
     return (<div className={`${dim} rounded-full ${bg} flex items-center justify-center flex-shrink-0 text-white font-bold text-sm`}>

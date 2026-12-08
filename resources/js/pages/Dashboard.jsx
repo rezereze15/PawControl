@@ -24,7 +24,7 @@ import CustomerPaymentHistory from './Customer/modules/PaymentHistory';
 import OwnerHomeSection from './Owner/components/OwnerHomeSection';
 import AiChat from './Owner/components/AiChat';
 import FaqChat from './Customer/components/FaqChat';
-import bigpawLogo from '../imports/Bigpaw_logoname-removebg-preview.png';
+import bigpawLogo from '../imports/Bigpaw_logoname-removebg-preview.webp';
 import '../../css/Dashboard.css';
 function CustomerDashboard({ username, onLogout, owner, profile, pets, customerAppointments = [], medicalRecords = [], incomingAppointment, upcomingAppointmentCount, paymentHistory = [], flash }) {
     const [section, setSection] = useState("home");

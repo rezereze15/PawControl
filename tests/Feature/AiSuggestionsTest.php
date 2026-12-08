@@ -175,6 +175,23 @@ class AiSuggestionsTest extends TestCase
         Http::assertSentCount(3);
     }
 
+    public function test_a_model_that_times_out_hands_over_to_the_lighter_model(): void
+    {
+        config(['services.gemini.fallback_model' => 'gemini-flash-lite-latest']);
+
+        Http::fake([
+            '*/models/gemini-flash-latest:*' => fn () => throw new \Illuminate\Http\Client\ConnectionException('cURL error 28: Operation timed out after 14000 milliseconds'),
+            '*/models/gemini-flash-lite-latest:*' => Http::response($this->reply(['suggestions' => [
+                ['topic' => 'services', 'title' => 'Grooming is growing.', 'detail' => 'Add a slot.', 'basis' => 'services'],
+            ]])),
+        ]);
+
+        $result = AiSuggestions::forReport($this->report());
+
+        $this->assertSame('ready', $result['status']);
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'gemini-flash-lite-latest'));
+    }
+
     public function test_when_every_model_is_busy_the_box_says_so(): void
     {
         config(['services.gemini.fallback_model' => 'gemini-flash-lite-latest']);

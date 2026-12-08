@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import HintIcon from "./HintIcon";
 import { useForm } from "@inertiajs/react";
+import { shrinkImage } from "@/lib/shrinkImage";
 import { formatPetAge } from "../../shared/dashboard/petAge";
 import BreedField from "../../shared/dashboard/BreedField";
 import { BREED_MIXED, EMPTY_BREED, validateBreed } from "../../shared/dashboard/petBreed";
@@ -70,8 +71,8 @@ function AddPetModal({ onClose }) {
         });
     }
 
-    function choosePhoto(event) {
-        const file = event.target.files?.[0] ?? null;
+    async function choosePhoto(event) {
+        const file = await shrinkImage(event.target.files?.[0] ?? null);
         form.setData("photo", file);
         form.clearErrors("photo");
         setPhotoPreview(file ? URL.createObjectURL(file) : null);

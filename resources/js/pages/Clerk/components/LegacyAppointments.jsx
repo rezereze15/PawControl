@@ -127,7 +127,7 @@ function LegacyAppointments({ veterinarianView = false, }) {
                 <td className="px-5 py-4">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-full bg-gray-200 overflow-hidden flex-shrink-0">
-                      {a.photo ? (<img src={a.photo} alt={a.pet} className="w-full h-full object-cover"/>) : (<div className="w-full h-full flex items-center justify-center text-gray-400 font-bold text-sm">
+                      {a.photo ? (<img loading="lazy" src={a.photo} alt={a.pet} className="w-full h-full object-cover"/>) : (<div className="w-full h-full flex items-center justify-center text-gray-400 font-bold text-sm">
                           {a.pet[0]}
                         </div>)}
                     </div>

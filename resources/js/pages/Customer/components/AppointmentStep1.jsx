@@ -91,7 +91,7 @@ function AppointmentStep1({ owner, pets = [], data, setData, errors, onNext, onC
                 ? "border-paw-blue bg-paw-blue-soft shadow-[0_8px_18px_-10px_rgb(25_4_63/0.5)]"
                 : errors.pet_id ? "border-red-300 bg-white hover:border-paw-blue/50" : "border-gray-200 bg-white hover:border-paw-blue/50 hover:bg-gray-50"}`}>
               <div className={`flex size-14 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-paw-blue-soft font-bold text-paw-blue transition-shadow ${selected ? "ring-2 ring-paw-blue ring-offset-2 ring-offset-paw-blue-soft" : ""}`}>
-                {pet.photoUrl ? <img src={pet.photoUrl} alt={`${pet.name} profile`} className="h-full w-full object-cover"/> : (pet.name?.[0] ?? "?")}
+                {pet.photoUrl ? <img loading="lazy" src={pet.photoUrl} alt={`${pet.name} profile`} className="h-full w-full object-cover"/> : (pet.name?.[0] ?? "?")}
               </div>
               <div className="min-w-0 pr-5 text-left">
                 <p className="truncate text-sm font-extrabold text-[#1a0a3c]">{pet.name}</p>

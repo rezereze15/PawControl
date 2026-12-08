@@ -6,7 +6,7 @@ import LegalModal from '@/Components/LegalModal';
 import PawBackdrop from '@/Components/PawBackdrop';
 import PasswordRequirements, { PASSWORD_POPUP_GROUP, PASSWORD_WEAK_MESSAGE, passwordIsStrong } from '@/Components/PasswordRequirements';
 import { inputClass, ui } from '@/Components/authStyles';
-import dogImage from '../imports/logindog.png';
+import dogImage from '../imports/logindog.webp';
 
 /**
  * "Set up your new password": the first screen of a pet owner account the clinic created
