@@ -12,7 +12,7 @@ import AdminDashboard from './Admin/Dashboard';
 import SalesReports from './Owner/modules/SalesReports';
 import StaffActivity from './Owner/modules/StaffActivity';
 import ClerkDashboard from './Clerk/Dashboard';
-import ConfirmDialog from './Veterinarian/components/ConfirmDialog';
+import LogoutDialog from '@/Components/LogoutDialog';
 import PetMedicalRecords from './Owner/modules/PetMedicalRecords';
 import RecordAmendments from './Owner/modules/RecordAmendments';
 import CustomerDashboardLayout from '../Layouts/CustomerDashboardLayout';
@@ -224,9 +224,7 @@ function RoleDashboard({ role = 'customer', username: authenticatedUsername, own
 
     return (<>
         {dashboard}
-        {confirmingLogout && (<ConfirmDialog title="Log out?" icon="lock" confirmLabel="Yes, log out" busyLabel="Logging out…" busy={loggingOut} onConfirm={confirmLogout} onCancel={cancelLogout}>
-            Are you sure you want to log out?
-          </ConfirmDialog>)}
+        {confirmingLogout && <LogoutDialog busy={loggingOut} onConfirm={confirmLogout} onCancel={cancelLogout}/>}
     </>);
 }
 function DashboardHome({ username, onLogout, owner, profile, pets, customerAppointments, medicalRecords, incomingAppointment, upcomingAppointmentCount, paymentHistory, flash }) {
