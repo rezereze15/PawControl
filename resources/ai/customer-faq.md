@@ -1,7 +1,7 @@
 # Big Paws Animal Clinic: frequently asked questions
 
 This file is what the customers' FAQ chat (App\Support\CustomerFaqChat) answers from,
-together with the live list of services and prices. Keep it in step with the Terms and
+together with the names of the services customers can book (no prices). Keep it in step with the Terms and
 Conditions (resources/js/Components/legal/LegalText.jsx). Plain text; no customer data.
 
 ## About the clinic

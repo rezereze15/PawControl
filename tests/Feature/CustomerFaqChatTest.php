@@ -41,8 +41,9 @@ class CustomerFaqChatTest extends TestCase
 
     public function test_the_faq_and_active_services_are_sent_but_nothing_about_the_customer(): void
     {
-        Service::create(['name' => 'Grooming', 'description' => 'Bath and trim', 'price' => 650, 'is_active' => true]);
-        Service::create(['name' => 'Old Service', 'price' => 99, 'is_active' => false]);
+        Service::create(['name' => 'Grooming', 'description' => 'Bath and trim', 'price' => 650, 'is_active' => true, 'show_in_booking' => true]);
+        Service::create(['name' => 'Old Service', 'price' => 99, 'is_active' => false, 'show_in_booking' => true]);
+        Service::create(['name' => 'Secret Surgery', 'price' => 12345, 'is_active' => true, 'show_in_booking' => false]);
         $this->fakeReply('The down payment is ₱200.');
 
         $this->actingAs($this->customer())
@@ -57,6 +58,11 @@ class CustomerFaqChatTest extends TestCase
                 && str_contains($instructions, 'Grooming')
                 && str_contains($instructions, 'Bath and trim')
                 && ! str_contains($instructions, 'Old Service')
+                // Hidden from booking: not sent. Prices are never sent.
+                && ! str_contains($instructions, 'Secret Surgery')
+                && ! str_contains($instructions, '650')
+                && ! str_contains($instructions, '12345')
+                && ! str_contains($instructions, 'ICU')
                 && ! str_contains($request->body(), 'Maria Santos')
                 && $request->data()['contents'][0]['parts'][0]['text'] === 'How much is the down payment?';
         });
