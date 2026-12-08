@@ -43,8 +43,6 @@ function PaymentHistory({ payments = [] }) {
 
     const totals = useMemo(() => ({
         paid: payments.filter((payment) => payment.status === "Paid").reduce((sum, payment) => sum + payment.amount, 0),
-        unpaid: payments.filter((payment) => payment.kind === "bill" && payment.status !== "Paid").reduce((sum, payment) => sum + payment.amount, 0),
-        unpaidCount: payments.filter((payment) => payment.kind === "bill" && payment.status !== "Paid").length,
     }), [payments]);
 
     const filtered = useMemo(() => {
@@ -92,9 +90,8 @@ function PaymentHistory({ payments = [] }) {
                 <p className="mt-1 text-sm text-slate-500">Keep track of your down payments and clinic bills, and review each transaction.</p>
             </header>
 
-            <section className="grid grid-cols-1 gap-4 sm:grid-cols-3" aria-label="Payment summary">
+            <section className="grid grid-cols-1 gap-4 sm:grid-cols-2" aria-label="Payment summary">
                 <StatTile label="Total paid" value={peso.format(totals.paid)} hint="Down payments and bills you've paid" tone="text-emerald-700"/>
-                <StatTile label="Unpaid balance" value={peso.format(totals.unpaid)} hint={totals.unpaidCount ? `${totals.unpaidCount} ${totals.unpaidCount === 1 ? "bill" : "bills"} to settle at the clinic` : "You're all settled"} tone={totals.unpaid > 0 ? "text-red-600" : "text-[#1a0a3c]"}/>
                 <StatTile label="Transactions" value={payments.length} hint="All time" tone="text-[#1a0a3c]"/>
             </section>
 
