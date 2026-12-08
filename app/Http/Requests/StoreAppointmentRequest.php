@@ -26,7 +26,7 @@ class StoreAppointmentRequest extends FormRequest
             // Must be an active service from the admin's Manage Services page.
             'service_type' => ['required', 'string', Rule::exists('services', 'name')
                 ->where(fn ($query) => $query->where('is_active', true))],
-            'notes' => ['nullable', 'string', 'max:500'],
+            'notes' => ['required', 'string', 'max:500'],
             'app_date_time' => [
                 'required',
                 'date',
@@ -46,7 +46,7 @@ class StoreAppointmentRequest extends FormRequest
             ],
             'terms_accepted' => ['accepted'],
             'payment_method' => ['required', 'string', Rule::in(array_keys(\App\Models\Appointment::PAYMENT_METHODS))],
-            'reference_number' => ['required', 'string', 'regex:/\A[0-9]+\z/', 'max:255', 'unique:appointments,reference_number'],
+            'reference_number' => ['required', 'string', 'regex:/\A[0-9]+\z/', 'max:20', 'unique:appointments,reference_number'],
             'proof_of_down_payment' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:'.self::proofMaxKb()],
         ];
     }
@@ -71,8 +71,10 @@ class StoreAppointmentRequest extends FormRequest
             'proof_of_down_payment.max' => $tooLarge,
             'payment_method.required' => 'Please choose whether you paid by bank or e-wallet.',
             'payment_method.in' => 'Please choose whether you paid by bank or e-wallet.',
+            'reference_number.max' => 'The reference number can be at most 20 digits.',
             'reference_number.unique' => 'This reference number has already been used for a booking. If you just booked, check My Appointments, it may have already gone through.',
             'app_date_time.after_or_equal' => 'Appointments must be booked at least a day ahead. Please choose tomorrow or a later date.',
+            'notes.required' => "Please describe your pet's concern.",
             'service_type.exists' => 'This service is not available. Please choose another one.',
         ];
     }

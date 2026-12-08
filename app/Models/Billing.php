@@ -22,6 +22,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $amount_paid
  * @property Carbon|null $paid_at
  * @property int|null $paid_by the clerk who marked it paid
+ * @property string|null $payment_method cash or online (see PAYMENT_METHODS)
  */
 class Billing extends Model
 {
@@ -31,9 +32,15 @@ class Billing extends Model
 
     public const STATUS_PAID = 'Paid';
 
+    /** How the bill was settled at the desk. Clerk-only: never on the printed/emailed receipt. */
+    public const PAYMENT_METHODS = [
+        'cash' => 'Cash',
+        'online' => 'Online',
+    ];
+
     protected $fillable = [
         'medical_record_id', 'veterinarian_id', 'status', 'discount', 'down_payment', 'notes', 'issued_at',
-        'reference_number', 'amount_paid', 'paid_at', 'paid_by',
+        'reference_number', 'amount_paid', 'paid_at', 'paid_by', 'payment_method',
     ];
 
     protected $attributes = [

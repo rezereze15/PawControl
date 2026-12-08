@@ -45,13 +45,15 @@ class BillingController extends Controller
                 ]);
             }
 
-            $other = $validated['other'] ?? [];
-            if ((int) ($other['qty'] ?? 0) > 0 && (float) ($other['unitPrice'] ?? 0) > 0) {
-                $billing->items()->create([
-                    'description' => trim((string) ($other['description'] ?? '')) ?: 'Others',
-                    'quantity' => (int) $other['qty'],
-                    'unit_price' => $other['unitPrice'],
-                ]);
+            // Lines with no quantity or price are blanks the clerk left: skipped.
+            foreach ($validated['others'] ?? [] as $other) {
+                if ((int) ($other['qty'] ?? 0) > 0 && (float) ($other['unitPrice'] ?? 0) > 0) {
+                    $billing->items()->create([
+                        'description' => trim((string) ($other['description'] ?? '')) ?: 'Others',
+                        'quantity' => (int) $other['qty'],
+                        'unit_price' => $other['unitPrice'],
+                    ]);
+                }
             }
 
             $this->ensureSingleEmergencyFee($billing);
@@ -63,6 +65,7 @@ class BillingController extends Controller
                 'discount' => $discount,
                 'notes' => $validated['notes'] ?? null,
                 'reference_number' => $validated['referenceNumber'] ?? null,
+                'payment_method' => $validated['paymentMethod'],
                 // Collected at the desk: the online down payment is already credited.
                 'amount_paid' => Billing::amountDue($subtotal, $discount, (float) $billing->down_payment),
                 'status' => Billing::STATUS_PAID,

@@ -302,12 +302,14 @@ class DashboardController extends Controller
                         'qty' => $item->quantity,
                         'unitPrice' => (float) $item->unit_price,
                     ])->values(),
-                    'other' => ['description' => '', 'qty' => 0, 'unitPrice' => 0],
+                    'others' => [],
                     'discount' => (float) $billing->discount,
                     // Paid online at booking; the clerk collects the total minus this.
                     'downPayment' => (float) $billing->down_payment,
                     'notes' => $billing->notes ?? '',
                     'referenceNumber' => $billing->reference_number ?? '',
+                    // Clerk's records only: not sent to the owner, printed or emailed.
+                    'paymentMethod' => $billing->payment_method ?? '',
                     'paidAt' => $billing->paid_at?->toDateString(),
                     'paidBy' => $billing->payer?->name,
                     'amountPaid' => $billing->amount_paid === null ? null : (float) $billing->amount_paid,

@@ -220,15 +220,15 @@ class EmergencyVetWorkflowTest extends TestCase
         $this->actingAs($this->clerk);
 
         $this->post(route('billings.pay', $billing), [
-            'items' => [$line], 'other' => ['description' => ' emergency response ', 'qty' => 1, 'unitPrice' => 1500],
+            'items' => [$line], 'others' => [['description' => ' emergency response ', 'qty' => 1, 'unitPrice' => 1500]], 'paymentMethod' => 'cash',
         ])->assertSessionHasErrors('billing');
-        $this->post(route('billings.pay', $billing), ['items' => [[...$line, 'qty' => 2]]])->assertSessionHasErrors('billing');
+        $this->post(route('billings.pay', $billing), ['items' => [[...$line, 'qty' => 2]], 'paymentMethod' => 'cash'])->assertSessionHasErrors('billing');
 
         // Refused as a whole: nothing was saved.
         $this->assertFalse($billing->fresh()->isPaid());
         $this->assertSame(1, $billing->items()->sole()->quantity);
 
-        $this->post(route('billings.pay', $billing), ['items' => [$line]])->assertSessionHasNoErrors();
+        $this->post(route('billings.pay', $billing), ['items' => [$line], 'paymentMethod' => 'cash'])->assertSessionHasNoErrors();
         // A walk-in paid no online down payment, so nothing is credited.
         $this->assertSame('0.00', $billing->fresh()->down_payment);
         $this->assertSame('1500.00', $billing->fresh()->amount_paid);

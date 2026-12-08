@@ -98,6 +98,13 @@ function AppointmentWizard({ owner, pets, onBack, onSuccess }) {
             form.clearErrors("service_type");
         }
 
+        if (!(form.data.notes ?? "").trim()) {
+            form.setError("notes", "Please describe your pet's concern.");
+            valid = false;
+        } else {
+            form.clearErrors("notes");
+        }
+
         if (!form.data.selected_date || !form.data.selected_time) {
             form.setError("app_date_time", "Please select an available appointment date and time.");
             valid = false;
@@ -129,6 +136,9 @@ function AppointmentWizard({ owner, pets, onBack, onSuccess }) {
             valid = false;
         } else if (!/^\d+$/.test(form.data.reference_number.trim())) {
             form.setError("reference_number", "The reference number must contain digits only.");
+            valid = false;
+        } else if (form.data.reference_number.trim().length > 20) {
+            form.setError("reference_number", "The reference number can be at most 20 digits.");
             valid = false;
         } else {
             form.clearErrors("reference_number");

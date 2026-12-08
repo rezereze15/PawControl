@@ -178,10 +178,11 @@ class BillingTest extends TestCase
             'items' => $billing->items->map(fn ($item) => [
                 'id' => $item->id, 'description' => $item->description, 'qty' => $item->quantity, 'unitPrice' => (float) $item->unit_price,
             ])->all(),
-            'other' => ['description' => '', 'qty' => 0, 'unitPrice' => 0],
+            'others' => [],
             'discount' => 0,
             'notes' => '',
             'referenceNumber' => '',
+            'paymentMethod' => 'cash',
             ...$overrides,
         ];
     }
@@ -195,7 +196,11 @@ class BillingTest extends TestCase
         $this->actingAs($clerk)
             ->post(route('billings.pay', $billing), $this->receipt($billing, [
                 'items' => [['id' => $line->id, 'description' => 'Consultation (extended)', 'qty' => 2, 'unitPrice' => 400]],
-                'other' => ['description' => 'Pet shampoo', 'qty' => 1, 'unitPrice' => 150],
+                'others' => [
+                    ['description' => 'Pet shampoo', 'qty' => 1, 'unitPrice' => 150],
+                        ['description' => 'Nail trim', 'qty' => 2, 'unitPrice' => 75],
+                    ['description' => '', 'qty' => 0, 'unitPrice' => 0], // blank line: skipped
+                ],
                 'discount' => 50,
                 'notes' => 'Senior discount',
                 'referenceNumber' => 'OR-1001',
@@ -206,14 +211,15 @@ class BillingTest extends TestCase
         $billing->refresh();
         $this->assertSame(Billing::STATUS_PAID, $billing->status);
         $this->assertSame('200.00', $billing->down_payment); // paid online at booking
-        $this->assertSame('700.00', $billing->amount_paid); // 2 x 400 + 150 - 50 discount - 200 down payment
+        $this->assertSame('850.00', $billing->amount_paid); // 2 x 400 + 150 + 2 x 75 - 50 discount - 200 down payment
+        $this->assertSame('cash', $billing->payment_method);
         $this->assertSame('50.00', $billing->discount);
         $this->assertSame('OR-1001', $billing->reference_number);
         $this->assertSame('Senior discount', $billing->notes);
         $this->assertSame($clerk->id, $billing->paid_by);
         $this->assertTrue($billing->paid_at->equalTo(now()));
         $this->assertSame(
-            [['Consultation (extended)', 2, '400.00'], ['Pet shampoo', 1, '150.00']],
+            [['Consultation (extended)', 2, '400.00'], ['Pet shampoo', 1, '150.00'], ['Nail trim', 2, '75.00']],
             $billing->items()->get()->map(fn ($item) => [$item->description, $item->quantity, $item->unit_price])->all(),
         );
 
@@ -225,7 +231,7 @@ class BillingTest extends TestCase
                 ->where('billings.0.paidAt', '2026-11-26')
                 ->where('billings.0.paidBy', 'Maloi Clerk')
                 ->where('billings.0.referenceNumber', 'OR-1001')
-                ->where('billings.0.amountPaid', 700)
+                ->where('billings.0.amountPaid', 850)
                 ->where('billings.0.downPayment', 200)
                 ->where('clerkHome.upcomingBilling', 0));
     }

@@ -102,7 +102,7 @@ function AppointmentStep4({ data, setData, errors, onNext, onBack }) {
         return () => URL.revokeObjectURL(url);
     }, [proof]);
 
-    const inp = `w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm tabular-nums text-[#1a0a3c] placeholder:text-gray-400 transition-colors focus:outline-none focus:border-paw-blue focus:ring-2 focus:ring-paw-blue/15 ${errors.reference_number ? "border-red-400" : "border-gray-300"}`;
+    const inp = `w-full min-w-0 flex-1 rounded-lg border bg-white px-3.5 py-2.5 text-sm tabular-nums text-[#1a0a3c] placeholder:text-gray-400 transition-colors focus:outline-none focus:border-paw-blue focus:ring-2 focus:ring-paw-blue/15 ${errors.reference_number ? "border-red-400" : "border-gray-300"}`;
     const error = (field) => errors[field] && <p className="mt-1.5 text-sm text-red-600" role="alert">{errors[field]}</p>;
 
     return (<div className="flex flex-col gap-6">
@@ -128,43 +128,48 @@ function AppointmentStep4({ data, setData, errors, onNext, onBack }) {
 
         {/* Upload, reference, agreement */}
         <div className="flex min-w-0 flex-col gap-5">
-          <div>
-            <StepLabel n={1}>Proof of payment <span className="text-red-500">*</span></StepLabel>
-            {/* The real file input is visually hidden; the whole box is its label. */}
-            <label className={`flex cursor-pointer items-center gap-3 rounded-xl border-2 border-dashed px-4 py-3.5 transition-colors focus-within:border-paw-blue hover:border-paw-blue hover:bg-paw-blue-soft/40 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#ffbb50] ${errors.proof_of_down_payment || fileError ? "border-red-300 bg-red-50/40" : proof ? "border-paw-blue/40 bg-paw-blue-soft/40" : "border-gray-300"} ${preparing ? "pointer-events-none opacity-70" : ""}`} aria-busy={preparing}>
-              <input type="file" className="sr-only" accept=".jpg,.jpeg,.png,.pdf" required disabled={preparing} onChange={(event) => {
-                const file = event.target.files?.[0] ?? null;
-                event.target.value = ""; // lets the same file be picked again after an error
-                pickFile(file);
-            }}/>
-              {preview ? (<img src={preview} alt="" className="paw-pop size-12 flex-none rounded-lg object-cover ring-1 ring-black/5"/>) : (<span className={`grid size-12 flex-none place-items-center rounded-lg ${proof ? "bg-paw-blue text-white" : "bg-white text-paw-blue shadow-sm"}`}>
-                  <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                    {proof ? <path d="M5 12l4 4 10-10" strokeLinecap="round" strokeLinejoin="round"/> : <path d="M12 16V4m0 0l-4 4m4-4l4 4M5 20h14" strokeLinecap="round" strokeLinejoin="round"/>}
-                  </svg>
-                </span>)}
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold text-[#1a0a3c]">{preparing ? "Preparing image…" : proof ? proof.name : "Upload receipt or screenshot"}</span>
-                <span className="block text-xs text-gray-500">{preparing ? "Making it smaller so it uploads reliably" : proof ? `${formatSize(proof.size)} · Tap to change` : `JPG, PNG or PDF · up to ${formatSize(maxBytes)}`}</span>
-              </span>
-              {!proof && <span className="hidden flex-none rounded-full border border-paw-blue/30 px-3 py-1 text-xs font-semibold text-paw-blue sm:inline">Browse</span>}
-            </label>
-            {fileError ? <p className="mt-1.5 text-sm text-red-600" role="alert">{fileError}</p> : error("proof_of_down_payment")}
-          </div>
+          <section aria-labelledby="payment-details-title">
+            <StepLabel n={1}><span id="payment-details-title">Payment details</span> <span className="text-red-500">*</span></StepLabel>
+            <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+              <div className="min-w-0">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-[0.06em] text-gray-500">Proof of payment</p>
+                {/* The real file input is visually hidden; the whole box is its label. */}
+                <label className={`flex cursor-pointer items-center gap-3 rounded-xl border-2 border-dashed px-4 py-3.5 transition-colors focus-within:border-paw-blue hover:border-paw-blue hover:bg-paw-blue-soft/40 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#ffbb50] ${errors.proof_of_down_payment || fileError ? "border-red-300 bg-red-50/40" : proof ? "border-paw-blue/40 bg-paw-blue-soft/40" : "border-gray-300"} ${preparing ? "pointer-events-none opacity-70" : ""}`} aria-busy={preparing}>
+                  <input type="file" className="sr-only" accept=".jpg,.jpeg,.png,.pdf" required disabled={preparing} onChange={(event) => {
+                    const file = event.target.files?.[0] ?? null;
+                    event.target.value = ""; // lets the same file be picked again after an error
+                    pickFile(file);
+                }}/>
+                  {preview ? (<img src={preview} alt="" className="paw-pop size-12 flex-none rounded-lg object-cover ring-1 ring-black/5"/>) : (<span className={`grid size-12 flex-none place-items-center rounded-lg ${proof ? "bg-paw-blue text-white" : "bg-white text-paw-blue shadow-sm"}`}>
+                      <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                        {proof ? <path d="M5 12l4 4 10-10" strokeLinecap="round" strokeLinejoin="round"/> : <path d="M12 16V4m0 0l-4 4m4-4l4 4M5 20h14" strokeLinecap="round" strokeLinejoin="round"/>}
+                      </svg>
+                    </span>)}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold text-[#1a0a3c]">{preparing ? "Preparing image…" : proof ? proof.name : "Upload receipt or screenshot"}</span>
+                    <span className="block text-xs text-gray-500">{preparing ? "Making it smaller so it uploads reliably" : proof ? `${formatSize(proof.size)} · Tap to change` : `JPG, PNG or PDF · up to ${formatSize(maxBytes)}`}</span>
+                  </span>
+                  {!proof && <span className="hidden flex-none rounded-full border border-paw-blue/30 px-3 py-1 text-xs font-semibold text-paw-blue sm:inline">Browse</span>}
+                </label>
+                {fileError ? <p className="mt-1.5 text-sm text-red-600" role="alert">{fileError}</p> : error("proof_of_down_payment")}
+              </div>
 
-          <div>
-            <StepLabel n={2} htmlFor="payment-reference">Payment reference number <span className="text-red-500">*</span></StepLabel>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <select aria-label="Payment method" required value={data.payment_method ?? ""} onChange={(event) => setData("payment_method", event.target.value)} className={`w-full cursor-pointer rounded-lg border bg-white px-3 py-2.5 text-sm text-[#1a0a3c] transition-colors focus:outline-none focus:border-paw-blue focus:ring-2 focus:ring-paw-blue/15 sm:w-44 sm:flex-none ${errors.payment_method ? "border-red-400" : "border-gray-300"} ${data.payment_method ? "" : "text-gray-400"}`}>
-                <option value="" disabled>Paid via…</option>
-                {PAYMENT_METHODS.map(([value, label]) => <option key={value} value={value} className="text-[#1a0a3c]">{label}</option>)}
-              </select>
-              <input id="payment-reference" className={inp} type="text" inputMode="numeric" autoComplete="off" maxLength={255} required value={data.reference_number} onChange={(event) => setData("reference_number", event.target.value)} placeholder="e.g. 1234567890123"/>
+              <div className="min-w-0">
+                <label htmlFor="payment-reference" className="mb-2 block text-xs font-semibold uppercase tracking-[0.06em] text-gray-500">Payment reference number</label>
+                <div className="flex gap-2">
+                  <select aria-label="Payment method" required value={data.payment_method ?? ""} onChange={(event) => setData("payment_method", event.target.value)} className={`w-auto flex-none cursor-pointer rounded-lg border bg-white px-2.5 py-2.5 text-sm text-[#1a0a3c] transition-colors focus:outline-none focus:border-paw-blue focus:ring-2 focus:ring-paw-blue/15 ${errors.payment_method ? "border-red-400" : "border-gray-300"} ${data.payment_method ? "" : "text-gray-400"}`}>
+                    <option value="" disabled>Paid via…</option>
+                    {PAYMENT_METHODS.map(([value, label]) => <option key={value} value={value} className="text-[#1a0a3c]">{label}</option>)}
+                  </select>
+                  <input id="payment-reference" className={inp} type="text" inputMode="numeric" autoComplete="off" maxLength={20} required value={data.reference_number} onChange={(event) => setData("reference_number", event.target.value)} placeholder="e.g. 1234567890123"/>
+                </div>
+                {errors.payment_method || errors.reference_number ? (<>{error("payment_method")}{error("reference_number")}</>) : <p className="mt-1.5 text-xs text-gray-500">Choose how you paid, then enter the reference number (digits only) from your receipt.</p>}
+              </div>
             </div>
-            {errors.payment_method || errors.reference_number ? (<>{error("payment_method")}{error("reference_number")}</>) : <p className="mt-1.5 text-xs text-gray-500">Choose how you paid, then enter the reference number (digits only) from your receipt.</p>}
-          </div>
+          </section>
 
           <div>
-            <StepLabel n={3}>Review and agree <span className="text-red-500">*</span></StepLabel>
+            <StepLabel n={2}>Review and agree <span className="text-red-500">*</span></StepLabel>
             <ul className="flex flex-col gap-2 rounded-xl bg-gray-50 p-4 text-sm text-gray-600">
               {TERMS.map((term) => (<li key={term} className="flex items-start gap-2.5">
                   <svg className="mt-0.5 size-4 flex-none text-paw-blue/70" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v4.5M10 6.5v.01" strokeLinecap="round"/></svg>

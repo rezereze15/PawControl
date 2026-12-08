@@ -6,9 +6,6 @@ import AppointmentWizardNav from "./AppointmentWizardNav";
 import HintIcon from "./HintIcon";
 import Skeleton from "@/Components/Skeleton";
 
-// Formats "1500.00" as "₱1,500.00".
-const peso = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" });
-
 function toTimeValue(label) {
     const [time, meridiem] = label.split(" ");
     let hour = Number(time.split(":")[0]);
@@ -100,15 +97,15 @@ function AppointmentStep3({ data, setData, errors, onNext, onBack }) {
           <div className="relative">
             <select id="appointment-service" value={data.service_type} onChange={(event) => setData("service_type", event.target.value)} required className={`w-full cursor-pointer appearance-none rounded-lg border bg-white py-2.5 pr-10 pl-4 text-sm transition-colors focus:border-paw-blue focus:ring-2 focus:ring-paw-blue/15 focus:outline-none ${data.service_type ? "font-semibold text-[#1a0a3c]" : "text-gray-400"} ${errors.service_type ? "border-red-400" : "border-gray-300 hover:border-gray-400"}`}>
               <option value="" disabled>{bookableServices.length ? "Select a service" : "No services available right now"}</option>
-              {bookableServices.map((service) => <option key={service.name} value={service.name} className="font-normal text-[#1a0a3c]">{service.name} — {peso.format(Number(service.price))}</option>)}
+              {bookableServices.map((service) => <option key={service.name} value={service.name} className="font-normal text-[#1a0a3c]">{service.name}</option>)}
             </select>
             <svg className="pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-paw-blue" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round"/></svg>
           </div>
           {errors.service_type && <p className="mt-1.5 text-sm text-red-600" role="alert">{errors.service_type}</p>}
         </div>
         <div>
-          <label htmlFor="appointment-notes" className="mb-2 block text-sm font-bold text-[#1a0a3c]">Pet concern or details <span className="font-normal text-gray-400">(optional)</span></label>
-          <textarea id="appointment-notes" maxLength={500} value={data.notes} onChange={(event) => setData("notes", event.target.value)} placeholder="Tell us what your pet needs — symptoms, behaviour, anything we should know" rows={1} className="field-sizing-content max-h-40 w-full resize-none rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm text-[#1a0a3c] placeholder:text-gray-400 transition-colors focus:border-paw-blue focus:ring-2 focus:ring-paw-blue/15 focus:outline-none"/>
+          <label htmlFor="appointment-notes" className="mb-2 block text-sm font-bold text-[#1a0a3c]">Pet concern or details <span className="text-red-500">*</span></label>
+          <textarea id="appointment-notes" required aria-invalid={!!errors.notes} maxLength={500} value={data.notes} onChange={(event) => setData("notes", event.target.value)} placeholder="Tell us what your pet needs — symptoms, behaviour, anything we should know" rows={1} className={`field-sizing-content max-h-40 w-full resize-none rounded-lg border ${errors.notes ? "border-red-400" : "border-gray-300"} bg-white px-4 py-2.5 text-sm text-[#1a0a3c] placeholder:text-gray-400 transition-colors focus:border-paw-blue focus:ring-2 focus:ring-paw-blue/15 focus:outline-none`}/>
           <div className="mt-1 flex justify-between gap-3 text-xs">
             <span className="text-red-600" role={errors.notes ? "alert" : undefined}>{errors.notes}</span>
             <span className="flex-none tabular-nums text-gray-400">{(data.notes ?? "").length}/500</span>

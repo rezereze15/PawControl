@@ -7,14 +7,17 @@ import ConfirmDialog from '../../Veterinarian/components/ConfirmDialog';
 
 const peso = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' });
 
-const lineAmount = (item) => (Number(item.qty) || 0) * (Number(item.unitPrice) || 0);
+/** Matches Billing::PAYMENT_METHODS on the server. */
+const PAYMENT_METHODS = { cash: 'Cash', online: 'Online' };
+
+const lineAmount =(item) => (Number(item.qty) || 0) * (Number(item.unitPrice) || 0);
 
 /**
  * Subtotal, discount, down payment and total for a billing (also used for the list's Amount
  * column). The ₱200 down payment was paid online at booking, so the total due excludes it.
  */
 export function billingTotals(bill) {
-    const subtotal = [...(bill.items ?? []), bill.other ?? {}].reduce((sum, item) => sum + lineAmount(item), 0);
+    const subtotal = [...(bill.items ?? []), ...(bill.others ?? [])].reduce((sum, item) => sum + lineAmount(item), 0);
     const discount = Number(bill.discount) || 0;
     const downPayment = Number(bill.downPayment) || 0;
     return { subtotal, discount, downPayment, total: Math.max(0, subtotal - discount - downPayment) };
@@ -69,10 +72,16 @@ export default function BillingReceiptModal({ bill, onClose, readOnly = false })
 
     const update = (changes) => setDraft((current) => ({ ...current, ...changes }));
     const updateItem = (id, changes) => update({ items: draft.items.map((item) => (item.id === id ? { ...item, ...changes } : item)) });
-    const updateOther = (changes) => update({ other: { ...draft.other, ...changes } });
+    // "Others": extra lines the clerk adds with the + button. `key` only tells rows apart in React.
+    const others = shown.others ?? [];
+    const updateOther = (key, changes) => update({ others: others.map((line) => (line.key === key ? { ...line, ...changes } : line)) });
+    const removeOther = (key) => update({ others: others.filter((line) => line.key !== key) });
+    const addOther = () => {
+        update({ others: [...others, { key: Date.now() + Math.random(), description: '', qty: 1, unitPrice: 0 }] });
+        setEditing(true);
+    };
 
     const { subtotal, discount, downPayment, total } = billingTotals(shown);
-    const other = shown.other ?? { description: '', qty: 0, unitPrice: 0 };
 
     const closeConfirm = useCallback(() => setConfirming(false), []);
 
@@ -92,15 +101,16 @@ export default function BillingReceiptModal({ bill, onClose, readOnly = false })
         document.title = shown.receiptNo || title;
         window.print();
     };
-    const otherIsEmpty = lineAmount(other) === 0 && !String(other.description ?? '').trim();
+    const isBlank = (line) => lineAmount(line) === 0 && !String(line.description ?? '').trim();
 
     const markPaid = () => {
         router.post(`/billings/${bill.id}/pay`, {
             items: draft.items.map(({ id, description, qty, unitPrice }) => ({ id, description, qty: Number(qty) || 0, unitPrice: Number(unitPrice) || 0 })),
-            other: { description: other.description ?? '', qty: Number(other.qty) || 0, unitPrice: Number(other.unitPrice) || 0 },
+            others: others.map(({ description, qty, unitPrice }) => ({ description: description ?? '', qty: Number(qty) || 0, unitPrice: Number(unitPrice) || 0 })),
             discount: Number(draft.discount) || 0,
             notes: draft.notes ?? '',
             referenceNumber: draft.referenceNumber ?? '',
+            paymentMethod: draft.paymentMethod ?? '',
         }, {
             preserveScroll: true,
             preserveState: true,
@@ -206,21 +216,31 @@ export default function BillingReceiptModal({ bill, onClose, readOnly = false })
                     </tr>))}
                   {/* A paid receipt's "Others" (if any) was saved as a normal line above. */}
                   {!locked && (<>
-                  <tr className={otherIsEmpty ? 'paw-receipt-noprint' : undefined}>
-                    <td className="px-3 py-2.5">Others</td>
-                    <td className="px-3 py-2.5 text-center">
-                      <NumberCell value={other.qty} editing={isEditing} onChange={(qty) => updateOther({ qty })}/>
-                    </td>
-                    <td className="px-3 py-2.5 text-right">
-                      <NumberCell value={other.unitPrice} editing={isEditing} money onChange={(unitPrice) => updateOther({ unitPrice })}/>
-                    </td>
-                    <td className="px-3 py-2.5 text-right">{peso.format(lineAmount(other))}</td>
-                  </tr>
-                  <tr className={otherIsEmpty ? 'paw-receipt-noprint' : undefined}>
-                    <td colSpan={4} className="px-3 py-2.5">
-                      {isEditing
-                    ? <input type="text" value={other.description} onChange={(event) => updateOther({ description: event.target.value })} placeholder="Input Other" className={cellInput}/>
-                    : (other.description || <span className="text-gray-400">Input Other</span>)}
+                  {others.map((line, index) => (<tr key={line.key} className={isBlank(line) ? 'paw-receipt-noprint' : undefined}>
+                      <td className="px-3 py-2.5">
+                        {isEditing
+                    ? (<div className="flex items-center gap-2">
+                          <input type="text" value={line.description} onChange={(event) => updateOther(line.key, { description: event.target.value })} placeholder="Other item" aria-label={`Other item ${index + 1}`} autoFocus={!line.description && index === others.length - 1} className={cellInput}/>
+                          <button type="button" onClick={() => removeOther(line.key)} aria-label={`Remove other item ${index + 1}`} className="paw-receipt-noprint grid size-7 flex-none place-items-center rounded-md text-gray-400 transition hover:bg-red-50 hover:text-red-600">
+                            <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" strokeLinecap="round"/></svg>
+                          </button>
+                        </div>)
+                    : (line.description || 'Others')}
+                      </td>
+                      <td className="px-3 py-2.5 text-center">
+                        <NumberCell value={line.qty} editing={isEditing} onChange={(qty) => updateOther(line.key, { qty })}/>
+                      </td>
+                      <td className="px-3 py-2.5 text-right">
+                        <NumberCell value={line.unitPrice} editing={isEditing} money onChange={(unitPrice) => updateOther(line.key, { unitPrice })}/>
+                      </td>
+                      <td className="px-3 py-2.5 text-right">{peso.format(lineAmount(line))}</td>
+                    </tr>))}
+                  <tr className="paw-receipt-noprint">
+                    <td colSpan={4} className="px-3 py-2">
+                      <button type="button" onClick={addOther} className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-semibold text-paw-blue transition hover:bg-paw-blue-soft focus:outline-none focus:ring-2 focus:ring-violet-300">
+                        <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><path d="M12 5v14M5 12h14" strokeLinecap="round"/></svg>
+                        Add other item
+                      </button>
                     </td>
                   </tr>
                   </>)}
@@ -281,13 +301,33 @@ export default function BillingReceiptModal({ bill, onClose, readOnly = false })
               <span>Please settle this bill at the clinic.</span>
             </div>)}
 
+          {/* Clerk's records only: never printed, emailed or shown to the pet owner. */}
+          {paid && !readOnly && shown.paymentMethod && (<p className="paw-receipt-noprint -mt-4 text-sm text-gray-500">
+              Paid via <span className="font-semibold text-[#1a0a3c]">{PAYMENT_METHODS[shown.paymentMethod] ?? shown.paymentMethod}</span>
+              <span className="ml-2 text-xs text-gray-400">(not shown on the receipt)</span>
+            </p>)}
           <div className="paw-receipt-noprint mt-4 flex flex-col gap-6">
-            {!locked && (<input type="text" value={shown.referenceNumber ?? ''} onChange={(event) => update({ referenceNumber: event.target.value })} placeholder="Enter receipt reference number" aria-label="Receipt reference number" className="w-full max-w-sm rounded-xl border border-gray-300 px-3 py-2.5 text-sm focus:border-paw-blue focus:outline-none"/>)}
+            {!locked && (<div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                <div className="flex flex-col gap-1">
+                <label htmlFor="billing-payment-method" className="text-xs font-semibold text-gray-500">Paid via <span className="text-red-500">*</span></label>
+                <select id="billing-payment-method" required aria-required="true" value={shown.paymentMethod ?? ''} onChange={(event) => update({ paymentMethod: event.target.value })} title="Not shown on the receipt" className={`w-auto flex-none cursor-pointer rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-sm focus:border-paw-blue focus:outline-none ${shown.paymentMethod ? 'text-[#1a0a3c]' : 'text-gray-400'}`}>
+                  <option value="" disabled>Select…</option>
+                  {Object.entries(PAYMENT_METHODS).map(([value, label]) => <option key={value} value={value} className="text-[#1a0a3c]">{label}</option>)}
+                </select>
+                </div>
+                <input type="text" value={shown.referenceNumber ?? ''} onChange={(event) => update({ referenceNumber: event.target.value })} placeholder="Enter receipt reference number" aria-label="Receipt reference number" className="w-full max-w-sm rounded-xl border border-gray-300 px-3 py-2.5 text-sm focus:border-paw-blue focus:outline-none"/>
+              </div>)}
             {error && <p className="-mt-3 text-sm text-red-600" role="alert">{error}</p>}
             <div className="flex items-center justify-between gap-3">
-              {!locked && (<button type="button" onClick={() => setConfirming(true)} disabled={paying} className="rounded-lg bg-paw-blue px-6 py-2 text-sm font-semibold text-white transition hover:bg-paw-blue-dark focus:outline-none focus:ring-2 focus:ring-violet-300 disabled:opacity-60">
-                  {paying ? 'Saving…' : 'Mark as Paid'}
-                </button>)}
+              {!locked && (<div className="flex flex-wrap items-center gap-3">
+                  <button type="button" onClick={() => {
+                    setError(null);
+                    setConfirming(true);
+                }} disabled={paying || !draft.paymentMethod} aria-describedby={draft.paymentMethod ? undefined : 'billing-payment-hint'} className="rounded-lg bg-paw-blue px-6 py-2 text-sm font-semibold text-white transition hover:bg-paw-blue-dark focus:outline-none focus:ring-2 focus:ring-violet-300 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-paw-blue">
+                    {paying ? 'Saving…' : 'Mark as Paid'}
+                  </button>
+                  {!draft.paymentMethod && <span id="billing-payment-hint" className="text-xs text-gray-500">Choose “Paid via” first.</span>}
+                </div>)}
               <p className="ml-auto text-sm text-gray-500">Page 1 of 1</p>
             </div>
           </div>
