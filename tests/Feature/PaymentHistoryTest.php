@@ -11,7 +11,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
-/** The pet owner's Payment History tab: their own down payments and clinic bills only. */
+/** The pet owner's Payment History tab: their own clinic bills only (no down payment rows). */
 class PaymentHistoryTest extends TestCase
 {
     use RefreshDatabase;
@@ -81,21 +81,19 @@ class PaymentHistoryTest extends TestCase
         return $rows;
     }
 
-    public function test_owner_sees_down_payments_and_bills_with_receipt_details(): void
+    public function test_owner_sees_bills_with_receipt_details_and_no_down_payment_rows(): void
     {
         $owner = $this->customer();
         $appointment = $this->booking($this->pet($owner));
         $billing = $this->bill($appointment, paid: true);
 
-        $rows = collect($this->history($owner))->keyBy('kind');
+        $rows = $this->history($owner);
 
-        $down = $rows['downPayment'];
-        $this->assertSame('Rasti', $down['pet']);
-        $this->assertEquals(200, $down['amount']);
-        $this->assertSame('Paid', $down['status']);
-        $this->assertSame('E-wallet', $down['method']);
+        // Only the bill: the ₱200 down payment is a line on its receipt, not a row.
+        $this->assertSame(['bill'], array_column($rows, 'kind'));
 
-        $bill = $rows['bill'];
+        $bill = $rows[0];
+        $this->assertSame('Rasti', $bill['pet']);
         $this->assertSame('Paid', $bill['status']);
         $this->assertEquals(600, $bill['amount']);
         $this->assertSame('GC-12345', $bill['reference']);
@@ -116,30 +114,30 @@ class PaymentHistoryTest extends TestCase
         $this->assertSame('GC-12345', $receipt['referenceNumber']);
     }
 
-    public function test_unpaid_bill_shows_amount_due_and_pending_booking_is_awaiting_verification(): void
+    public function test_unpaid_bill_shows_amount_due_and_bookings_without_a_bill_are_not_listed(): void
     {
         $owner = $this->customer();
         $pet = $this->pet($owner);
         $this->bill($this->booking($pet));
         $this->booking($pet, Appointment::STATUS_PENDING);
 
-        $rows = collect($this->history($owner));
+        $rows = $this->history($owner);
 
-        $bill = $rows->firstWhere('kind', 'bill');
-        $this->assertSame('Unpaid', $bill['status']);
-        $this->assertEquals(600, $bill['amount']); // 800 − 200 down payment
-
-        $this->assertContains('Pending verification', $rows->where('kind', 'downPayment')->pluck('status')->all());
+        $this->assertCount(1, $rows);
+        $this->assertSame('Unpaid', $rows[0]['status']);
+        $this->assertEquals(600, $rows[0]['amount']); // 800 − 200 down payment
     }
 
-    public function test_emergency_walk_ins_have_no_down_payment_row(): void
+    public function test_emergency_walk_in_bill_has_no_down_payment_deduction(): void
     {
         $owner = $this->customer();
         $this->bill($this->booking($this->pet($owner), emergency: true));
 
-        $rows = collect($this->history($owner));
+        $rows = $this->history($owner);
 
-        $this->assertSame(['bill'], $rows->pluck('kind')->all());
+        $this->assertSame(['bill'], array_column($rows, 'kind'));
+        $this->assertEquals(0, $rows[0]['receipt']['downPayment']);
+        $this->assertEquals(800, $rows[0]['amount']);
     }
 
     public function test_owner_never_sees_other_owners_payments(): void
@@ -155,11 +153,11 @@ class PaymentHistoryTest extends TestCase
     {
         $owner = $this->customer();
         $pet = $this->pet($owner);
-        $this->booking($pet); // booked now (Dec 8)
-        $this->bill($this->booking($pet), paid: true); // paid Dec 2, also booked Dec 8
+        $this->bill($this->booking($pet)); // unpaid: dated when issued, Dec 1
+        $this->bill($this->booking($pet), paid: true); // paid: dated when paid, Dec 2
 
-        $days = collect($this->history($owner))->pluck('day')->all();
+        $days = array_column($this->history($owner), 'day');
 
-        $this->assertSame($days, collect($days)->sortDesc()->values()->all());
+        $this->assertSame(['2026-12-02', '2026-12-01'], $days);
     }
 }
