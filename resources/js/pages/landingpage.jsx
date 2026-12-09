@@ -2,7 +2,6 @@ import FeatureItem from '@/pages/Public/components/FeatureItem';
 import LandingFaqChat from '@/pages/Public/components/LandingFaqChat';
 import ProcessStep from '@/pages/Public/components/ProcessStep';
 import ServicesCarousel from '@/pages/Public/components/ServicesCarousel';
-import ServicesMenu from '@/pages/Public/components/ServicesMenu';
 import { enableSmoothAnchorLinks } from '@/pages/Public/smoothScroll';
 import { Link, router, usePage } from '@inertiajs/react';
 import { useCallback, useEffect, useState } from 'react';
@@ -23,7 +22,7 @@ const STRIPE_BAR = 'h-[6px] bg-[#ffbb50]';
 const STRIPE_TOP_BORDER = 'border-t-[6px] border-t-[#ffbb50]';
 
 // Header links (Plus Jakarta Sans, loaded via bunny() in vite.config).
-const NAV_LINK = '[font-family:var(--font-plus-jakarta-sans),system-ui,sans-serif] text-[25px] font-medium tracking-[-0.01em] text-white no-underline transition-colors duration-150 hover:text-[#F5A623] max-[900px]:text-[17px]';
+const NAV_LINK = '[font-family:var(--font-poppins),system-ui,sans-serif] text-[22px] font-light tracking-[-0.01em] text-white no-underline transition-colors duration-150 hover:text-[#F5A623] max-[900px]:text-[17px]';
 
 // Header "Book now" pill.
 const BOOK_NOW = 'ml-auto inline-flex h-9 min-w-[76px] shrink-0 cursor-pointer items-center justify-center rounded-full border border-white bg-transparent px-[18px] text-[14px] font-bold whitespace-nowrap text-white no-underline shadow-none transition-[background-color,color,box-shadow,translate] duration-[180ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] hover:-translate-y-0.5 hover:bg-[#f3ecff] hover:text-[#19043f] hover:shadow-[0_6px_16px_rgb(0_0_0/22%)] active:translate-y-0 active:shadow-[0_2px_5px_rgb(0_0_0/16%)] focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[#ffbb50] max-[640px]:min-w-auto max-[640px]:py-2 max-[640px]:text-[16px]';
@@ -68,10 +67,6 @@ export default function App({ services = [], authModal = null, maskedEmail, rese
     // Show the server's flash message ("Password updated…", "A new code…") only in the view
     // the server opened, not after the user switches views on the client.
     const [showFlash, setShowFlash] = useState(true);
-    // The service picked in the header dropdown or the footer: the carousel slides it to the
-    // centre. `at` makes picking the same service again count as a new pick.
-    const [pickedService, setPickedService] = useState(null);
-    const showService = (name) => setPickedService({ name, at: Date.now() });
 
     // In-page links (header, dropdown, hero, footer) glide to their section instead of jumping.
     useEffect(() => enableSmoothAnchorLinks(), []);
@@ -145,10 +140,10 @@ export default function App({ services = [], authModal = null, maskedEmail, rese
           <a href="/" className="flex shrink-0 items-center gap-2 text-[1.15rem] text-white no-underline">
             <img src={logoName} alt="PawControl" className="h-12 w-auto object-contain max-[900px]:h-[42px]"/>
           </a>
-          <ul className="absolute left-1/2 flex -translate-x-1/2 list-none gap-[34px] max-[640px]:hidden">
+          <ul className="absolute left-1/2 flex -translate-x-1/2 list-none items-center gap-8 max-[640px]:hidden">
             <li><a href="#" className={NAV_LINK}>Home</a></li>
             <li><a href="#about" className={NAV_LINK}>About Us</a></li>
-            <ServicesMenu services={services} onSelect={showService} />
+            <li><a href="#services" className={NAV_LINK}>Services</a></li>
             <li><a href="#how-it-works" className={NAV_LINK}>How it works</a></li>
           </ul>
           <a href="/login" className={BOOK_NOW} onClick={openAuth('login')}>Book now</a>
@@ -224,7 +219,7 @@ export default function App({ services = [], authModal = null, maskedEmail, rese
       <section id="services" className="relative mx-auto max-w-[1600px] scroll-mt-[98px] px-[38px] pt-4 pb-20 text-center max-[900px]:scroll-mt-[84px] max-[640px]:px-5 max-[640px]:pb-[54px]">
         <p className="mb-3.5 text-[26px] font-bold tracking-[0.02em] text-[#45199a]">Services</p>
         <h2 className="mb-[46px] text-[38px] font-extrabold text-[#111827] max-[640px]:mb-[30px] max-[640px]:text-[29px]">Care for every situation</h2>
-        <ServicesCarousel services={services} icon={pawLogo} picked={pickedService}/>
+        <ServicesCarousel services={services} icon={pawLogo}/>
       </section>
 
       {/* ABOUT US: last section before the footer. Centred like the other sections; the highlights
@@ -268,7 +263,6 @@ export default function App({ services = [], authModal = null, maskedEmail, rese
               <li><a href="#about" className={FOOTER_LINK}>About Us</a></li>
               <li><a href="#services" className={FOOTER_LINK}>Services</a></li>
               <li><a href="#how-it-works" className={FOOTER_LINK}>How it Works</a></li>
-              <li><a href="#" className={FOOTER_LINK}>Contacts</a></li>
             </ul>
           </div>
           <div>

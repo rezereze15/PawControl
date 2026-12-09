@@ -69,8 +69,9 @@ export default defineConfig({
                     // 700 gives bold/extrabold headings a real bold face instead of a browser-faked one.
                     weights: [400, 500, 600, 700],
                 }),
-                bunny('Plus Jakarta Sans', {
-                    weights: [500, 600],
+                // Light (300) and thin-stroked: the landing page's top menu links.
+                bunny('Poppins', {
+                    weights: [300],
                     fallbacks: ['system-ui', 'sans-serif'],
                 }),
             ],
