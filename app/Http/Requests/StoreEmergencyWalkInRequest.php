@@ -5,7 +5,9 @@ namespace App\Http\Requests;
 use App\Models\Role;
 use App\Models\User;
 use App\Support\PetBreed;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /**
@@ -35,6 +37,56 @@ class StoreEmergencyWalkInRequest extends FormRequest
     public function createsAccount(): bool
     {
         return $this->input('owner_type') === self::OWNER_WALK_IN;
+    }
+
+    /**
+     * Whether an account already has this phone number, however either one is written:
+     * "0912 345 6789", "+63 912-345-6789" and "639123456789" are the same number.
+     */
+    public static function phoneBelongsToAnAccount(string $phone): bool
+    {
+        $digits = preg_replace('/\D/', '', $phone) ?? '';
+        // PH mobile numbers: compare the national part, without the leading 0 or 63.
+        $national = preg_replace('/\A(?:63|0)(?=9\d{9}\z)/', '', $digits) ?? $digits;
+        $variants = array_values(array_unique([$digits, $national, '0'.$national, '63'.$national]));
+
+        // The stored number with its formatting (spaces, dashes, brackets, +) removed.
+        $storedDigits = "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(phone, ' ', ''), '-', ''), '(', ''), ')', ''), '+', '')";
+
+        return User::query()
+            ->whereNotNull('phone')
+            ->whereIn(DB::raw($storedDigits), $variants)
+            ->exists();
+    }
+
+    /**
+     * The name of an active pet owner account that starts with this first name and ends with
+     * this last name, case ignored: "Lean Trias" matches "Lean Trias" and "Lean Abache Trias",
+     * not "Angelus Trias". Null when there is none (or a name is missing).
+     */
+    public static function ownerWithSameName(string $firstName, string $lastName): ?string
+    {
+        $first = mb_strtolower(strtok(trim($firstName), " \t\n") ?: '');
+        $last = mb_strtolower((string) preg_replace('/\s+/', ' ', trim($lastName)));
+        if ($first === '' || $last === '') {
+            return null;
+        }
+
+        $escape = fn (string $text) => str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $text);
+        $normalizedName = "LOWER(TRIM(name))";
+
+        $name = User::query()
+            ->where('status', User::STATUS_ACTIVE)
+            ->whereIn('roleID', Role::query()->where('roleName', Role::CUSTOMER)->select('roleID'))
+            ->where(fn ($query) => $query
+                ->whereRaw("{$normalizedName} = ?", ["{$first} {$last}"])
+                ->orWhere(fn ($query) => $query
+                    ->whereRaw("{$normalizedName} LIKE ?", [$escape($first).' %'])
+                    ->whereRaw("{$normalizedName} LIKE ?", ['% '.$escape($last)])))
+            ->orderBy('id')
+            ->value('name');
+
+        return $name === null ? null : (string) $name;
     }
 
     public function authorize(): bool
@@ -101,9 +153,26 @@ class StoreEmergencyWalkInRequest extends FormRequest
 
             // Same limits as the register form (RegistrationRules).
             'walk_in_first_name' => [$onlyForNewAccount, 'required', 'string', 'max:100'],
-            'walk_in_last_name' => [$onlyForNewAccount, 'required', 'string', 'max:100'],
+            'walk_in_last_name' => [
+                $onlyForNewAccount, 'bail', 'required', 'string', 'max:100',
+                // One account per owner: the same first and last name means they already have one.
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    $existing = self::ownerWithSameName((string) $this->input('walk_in_first_name'), (string) $value);
+                    if ($existing !== null) {
+                        $fail("A pet owner account already exists under this name ({$existing}). Go back and choose \"Already has an account\".");
+                    }
+                },
+            ],
             'walk_in_email' => [$onlyForNewAccount, 'required', 'string', 'email', 'max:255', 'unique:users,email'],
-            'walk_in_owner_phone' => [$onlyForNewAccount, 'required', 'string', 'max:30', 'regex:/\A\+?[0-9][0-9\s\-()]{6,28}\z/'],
+            'walk_in_owner_phone' => [
+                $onlyForNewAccount, 'bail', 'required', 'string', 'max:30', 'regex:/\A\+?[0-9][0-9\s\-()]{6,28}\z/',
+                // One account per owner: a number already on an account means they already have one.
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    if (self::phoneBelongsToAnAccount((string) $value)) {
+                        $fail('An account already uses this contact number. Go back and choose "Already has an account".');
+                    }
+                },
+            ],
         ];
     }
 

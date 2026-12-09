@@ -260,7 +260,7 @@ class ClerkEmergencyWalkInTest extends TestCase
         foreach (['2026-11-24 02:00:00', '2026-11-24 23:30:00'] as $i => $clinicTime) {
             $this->travelTo(Carbon::parse($clinicTime, 'Asia/Manila'));
             $this->actingAs($this->clerk())->post(route('clerk.emergency.store'), $this->petFields([
-                'owner_type' => 'walk_in', 'walk_in_first_name' => 'Maria', 'walk_in_last_name' => 'Cruz', 'walk_in_email' => "maria{$i}@example.com", 'walk_in_owner_phone' => '09171234567',
+                'owner_type' => 'walk_in', 'walk_in_first_name' => ['Maria', 'Ana'][$i], 'walk_in_last_name' => 'Cruz', 'walk_in_email' => "maria{$i}@example.com", 'walk_in_owner_phone' => "0917123456{$i}",
             ]))->assertSessionHasNoErrors();
             $appointment = Appointment::query()->latest('id')->firstOrFail();
             $this->assertSame($clinicTime, $appointment->app_date_time->format('Y-m-d H:i:s'));
@@ -339,6 +339,49 @@ class ClerkEmergencyWalkInTest extends TestCase
 
         $this->assertDatabaseCount('pets', 0);
         $this->assertDatabaseCount('appointments', 0);
+    }
+
+    public function test_walk_in_phone_already_on_an_account_is_refused_in_any_format(): void
+    {
+        $this->customer(['email' => 'lean@example.com', 'phone' => '09299668523']);
+        $this->customer(['email' => 'ana@example.com', 'phone' => '+639171234567']);
+
+        foreach (['0929 966 8523', '+63 929-966-8523', '0917-123-4567', '639171234567'] as $i => $phone) {
+            $this->actingAs($this->clerk())
+                ->post(route('clerk.emergency.store'), $this->petFields([
+                    'owner_type' => 'walk_in', 'walk_in_first_name' => 'Lean', 'walk_in_last_name' => 'Trias',
+                    'walk_in_email' => "new{$i}@example.com", 'walk_in_owner_phone' => $phone,
+                ]))
+                ->assertSessionHasErrors(['walk_in_owner_phone' => 'An account already uses this contact number. Go back and choose "Already has an account".']);
+        }
+
+        $this->assertDatabaseCount('users', 6); // the 2 owners + 4 clerks, no new account
+        $this->assertDatabaseCount('pets', 0);
+        $this->assertDatabaseCount('appointments', 0);
+    }
+
+    public function test_walk_in_name_already_on_an_owner_account_is_refused(): void
+    {
+        $this->customer(['name' => 'Lean Abache Trias', 'phone' => '09299778523']);
+        $this->customer(['name' => 'Angelus Trias', 'phone' => '09299668523']);
+
+        foreach ([['Lean', 'Trias'], [' LEAN ', 'trias'], ['lean angelus', 'Trias']] as $i => [$first, $last]) {
+            $this->actingAs($this->clerk())
+                ->post(route('clerk.emergency.store'), $this->petFields([
+                    'owner_type' => 'walk_in', 'walk_in_first_name' => $first, 'walk_in_last_name' => $last,
+                    'walk_in_email' => "lean{$i}@example.com", 'walk_in_owner_phone' => "0929966852{$i}",
+                ]))
+                ->assertSessionHasErrors(['walk_in_last_name' => 'A pet owner account already exists under this name (Lean Abache Trias). Go back and choose "Already has an account".']);
+        }
+        $this->assertDatabaseCount('pets', 0);
+
+        // Same last name, different first name: a different person.
+        $this->actingAs($this->clerk())
+            ->post(route('clerk.emergency.store'), $this->petFields([
+                'owner_type' => 'walk_in', 'walk_in_first_name' => 'Maria', 'walk_in_last_name' => 'Trias',
+                'walk_in_email' => 'maria.trias@example.com', 'walk_in_owner_phone' => '09170000001',
+            ]))
+            ->assertSessionHasNoErrors();
     }
 
     public function test_walk_in_accounts_get_unique_usernames_and_clean_default_passwords(): void
