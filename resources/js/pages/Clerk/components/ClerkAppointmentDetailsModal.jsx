@@ -190,16 +190,16 @@ export default function ClerkAppointmentDetailsModal({ appointment, onClose }) {
           {serverError && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{serverError}</p>}
         </div>
 
-        <footer className="paw-pet-modal-footer">
-          {isPending ? (rejecting ? (<>
+        {isPending && (<footer className="paw-pet-modal-footer">
+          {rejecting ? (<>
                 <span className="mr-auto text-sm text-gray-600">Reject and notify the owner?</span>
                 <button type="button" onClick={cancelRejecting} disabled={busy} className="rounded-lg border border-gray-300 px-5 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-50">Back</button>
                 <button type="button" onClick={submitReject} disabled={busy} className="rounded-lg bg-red-600 px-5 py-2 text-sm font-bold text-white hover:bg-red-700 disabled:opacity-60">{reject.processing ? "Rejecting…" : "Reject & notify owner"}</button>
               </>) : (<>
                 <button type="button" onClick={startRejecting} disabled={busy} className="mr-auto rounded-lg border-2 border-red-500 px-5 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-60">Reject Appointment</button>
                 <button type="button" onClick={submitAccept} disabled={busy} className="rounded-lg border-2 border-green-700 bg-green-700 px-5 py-2 text-sm font-bold text-white hover:bg-green-800 disabled:opacity-60">{accept.processing ? "Accepting…" : "Confirm Payment & Accept"}</button>
-              </>)) : (<button type="button" onClick={onClose} className="rounded-xl bg-paw-blue px-6 py-2.5 text-sm font-bold text-white hover:bg-paw-blue-dark">Close</button>)}
-        </footer>
+              </>)}
+        </footer>)}
       </section>
     </div>);
 }

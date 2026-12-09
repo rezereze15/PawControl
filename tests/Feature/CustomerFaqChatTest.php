@@ -43,7 +43,7 @@ class CustomerFaqChatTest extends TestCase
     {
         Service::create(['name' => 'Grooming', 'description' => 'Bath and trim', 'price' => 650, 'is_active' => true, 'show_in_booking' => true]);
         Service::create(['name' => 'Old Service', 'price' => 99, 'is_active' => false, 'show_in_booking' => true]);
-        Service::create(['name' => 'Secret Surgery', 'price' => 12345, 'is_active' => true, 'show_in_booking' => false]);
+        Service::create(['name' => 'Laser Therapy', 'description' => 'Light therapy for sore joints', 'price' => 12345, 'is_active' => true, 'show_in_booking' => false]);
         $this->fakeReply('The down payment is ₱200.');
 
         $this->actingAs($this->customer())
@@ -54,15 +54,20 @@ class CustomerFaqChatTest extends TestCase
         Http::assertSent(function (Request $request) {
             $instructions = $request->data()['systemInstruction']['parts'][0]['text'];
 
+            [$beforeOther, $other] = explode('Other services the clinic provides', $instructions, 2) + [1 => ''];
+
             return str_contains($instructions, 'A down payment of ₱200 is required')
-                && str_contains($instructions, 'Grooming')
-                && str_contains($instructions, 'Bath and trim')
+                && str_contains($beforeOther, 'Grooming')
+                && str_contains($beforeOther, 'Bath and trim')
                 && ! str_contains($instructions, 'Old Service')
-                // Hidden from booking: not sent. Prices are never sent.
-                && ! str_contains($instructions, 'Secret Surgery')
+                // Not bookable online: listed apart, as one of the clinic's other services.
+                && ! str_contains($beforeOther, '"Laser Therapy"')
+                && str_contains($other, '"Laser Therapy"')
+                && str_contains($other, 'Light therapy for sore joints')
+                && ! str_contains($other, 'Grooming')
+                // Prices are never sent.
                 && ! str_contains($instructions, '650')
                 && ! str_contains($instructions, '12345')
-                && ! str_contains($instructions, 'ICU')
                 && ! str_contains($request->body(), 'Maria Santos')
                 && $request->data()['contents'][0]['parts'][0]['text'] === 'How much is the down payment?';
         });
@@ -132,5 +137,46 @@ class CustomerFaqChatTest extends TestCase
         $this->actingAs($customer)->postJson('/customer/faq-chat', ['messages' => [['role' => 'user', 'text' => 'Hi'], ['role' => 'model', 'text' => 'Hello']]])->assertUnprocessable();
 
         Http::assertNothingSent();
+    }
+
+    public function test_visitors_on_the_landing_page_can_ask_without_an_account(): void
+    {
+        config(['services.gemini.customer_key' => 'customer-key']);
+        $this->fakeReply('Click "Book now" to sign up.');
+
+        $this->postJson('/faq-chat', ['messages' => [['role' => 'user', 'text' => 'Do I need an account?']]])
+            ->assertOk()
+            ->assertExactJson(['status' => 'ready', 'reply' => 'Click "Book now" to sign up.']);
+
+        Http::assertSent(fn (Request $request) => $request->hasHeader('x-goog-api-key', 'customer-key')
+            && str_contains($request->data()['systemInstruction']['parts'][0]['text'], 'public home page')
+            && str_contains($request->data()['systemInstruction']['parts'][0]['text'], 'A down payment of ₱200 is required'));
+    }
+
+    public function test_the_customers_chat_is_not_told_they_are_a_visitor(): void
+    {
+        $this->fakeReply('Hello!');
+
+        $this->actingAs($this->customer())
+            ->postJson('/customer/faq-chat', ['messages' => [['role' => 'user', 'text' => 'Hi']]])
+            ->assertOk();
+
+        Http::assertSent(fn (Request $request) => ! str_contains($request->data()['systemInstruction']['parts'][0]['text'], 'public home page'));
+    }
+
+    public function test_the_landing_page_chat_refuses_bad_input_and_is_limited_per_ip(): void
+    {
+        $this->fakeReply('Okay.');
+
+        $this->postJson('/faq-chat', ['messages' => []])->assertUnprocessable();
+        $this->postJson('/faq-chat', ['messages' => [['role' => 'user', 'text' => str_repeat('a', 1001)]]])->assertUnprocessable();
+
+        // 2 refused above + 4 answered = the 6 a minute allowed; the 7th is throttled.
+        foreach (range(1, 4) as $i) {
+            $this->postJson('/faq-chat', ['messages' => [['role' => 'user', 'text' => "Question {$i}"]]])->assertOk();
+        }
+        $this->postJson('/faq-chat', ['messages' => [['role' => 'user', 'text' => 'One more']]])->assertTooManyRequests();
+
+        Http::assertSentCount(4);
     }
 }

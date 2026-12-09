@@ -28,6 +28,11 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => LandingPage::render())->name('home');
 
+// Landing page: the FAQ chat for anyone (customers' Gemini key; limits per IP in AppServiceProvider).
+Route::post('/faq-chat', [CustomerFaqChatController::class, 'visitor'])
+    ->middleware('throttle:landing-faq-chat')
+    ->name('faq-chat');
+
 Route::middleware('guest')->group(function (): void {
     Route::get('/login', [AuthController::class, 'create'])->name('login');
     Route::post('/login', [AuthController::class, 'store'])->middleware('throttle:6,1');

@@ -13,6 +13,26 @@
   --color-paw-blue: #19043f;
   --color-paw-blue-dark: #2a0c63;
   --color-paw-blue-soft: #f1eef8;
+
+  /* AI chat (pages/shared/AiChatWidget): bubbles pop in from their tail's corner, and the
+     "typing" dots rise and brighten one after another. */
+  --animate-chat-bubble-in: chat-bubble-in 220ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  --animate-chat-typing: chat-typing 1.2s ease-in-out infinite both;
+  --animate-chat-typing-fade: chat-typing-fade 1.2s ease-in-out infinite both;
+
+  @keyframes chat-bubble-in {
+    from { opacity: 0; transform: translateY(6px) scale(0.92); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes chat-typing {
+    0%, 60%, 100% { opacity: 0.35; transform: translateY(0); }
+    30% { opacity: 1; transform: translateY(-4px); }
+  }
+  /* Reduced motion: the dots only brighten, they don't move. */
+  @keyframes chat-typing-fade {
+    0%, 60%, 100% { opacity: 0.35; }
+    30% { opacity: 1; }
+  }
 }
 
 html, body, #root {

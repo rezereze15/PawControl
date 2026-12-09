@@ -15,10 +15,13 @@ use App\Models\User;
 use App\Support\SalesReport;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Events\MigrationsEnded;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 
@@ -48,6 +51,14 @@ class AppServiceProvider extends ServiceProvider
             $model::saved(fn () => SalesReport::forgetCache());
             $model::deleted(fn () => SalesReport::forgetCache());
         }
+
+        // Landing page FAQ chat: open to anyone, so each IP gets a few questions a minute and a
+        // daily cap, keeping the customers' free Gemini quota for real visitors. The two limits
+        // need different keys, or they would share one counter.
+        RateLimiter::for('landing-faq-chat', fn (Request $request) => [
+            Limit::perMinute(6)->by('minute:'.$request->ip()),
+            Limit::perDay(60)->by('day:'.$request->ip()),
+        ]);
 
         // Record every successful sign-in (password or Google) for the admin's user list.
         Event::listen(Login::class, function (Login $event): void {

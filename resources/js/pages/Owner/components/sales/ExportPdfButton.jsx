@@ -62,9 +62,6 @@ function PdfPreview({ pdf, onDownload, onClose }) {
           <a href={pdf.url} target="_blank" rel="noopener" className="mr-auto text-[13px] font-semibold text-paw-blue hover:underline">
             Open in new tab
           </a>
-          <button type="button" onClick={onClose} className="min-h-11 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-100">
-            Close
-          </button>
           <button ref={downloadRef} type="button" onClick={onDownload} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-paw-blue px-4 text-sm font-bold text-white shadow-sm transition hover:opacity-90">
             <svg className="size-4 flex-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>

@@ -115,10 +115,6 @@ export default function SupplyBatchesModal({ supplyId, onClose, onAddBatch, onEd
               <History lines={data.history ?? []} limit={data.historyLimit} units={units}/>
             </>)}
         </div>
-
-        <footer className="paw-pet-modal-footer">
-          <button type="button" onClick={onClose} className="rounded-lg border border-gray-300 px-5 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-50">Close</button>
-        </footer>
       </section>
     </ModalBackdrop>);
 }

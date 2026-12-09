@@ -83,15 +83,15 @@ function ReviewDialog({ amendment, onClose }) {
           {form.errors.amendment && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{form.errors.amendment}</p>}
         </div>
 
-        <footer className="paw-pet-modal-footer">
-          {!pending ? (<button type="button" onClick={onClose} className="rounded-lg bg-paw-blue px-6 py-2 text-sm font-bold text-white hover:bg-paw-blue-dark">Close</button>) : rejecting ? (<>
+        {pending && (<footer className="paw-pet-modal-footer">
+          {rejecting ? (<>
               <button type="button" onClick={() => { setRejecting(false); form.clearErrors(); }} disabled={form.processing} className="mr-auto rounded-lg border border-gray-300 px-5 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-50">Back</button>
               <button type="button" onClick={() => decide("reject")} disabled={form.processing} className="rounded-lg bg-red-600 px-5 py-2 text-sm font-bold text-white hover:bg-red-700 disabled:opacity-60">{form.processing ? "Rejecting…" : "Reject correction"}</button>
             </>) : (<>
               <button type="button" onClick={() => { setRejecting(true); form.clearErrors(); }} disabled={form.processing} className="mr-auto rounded-lg border-2 border-red-500 px-5 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-60">Reject</button>
               <button type="button" onClick={() => decide("approve")} disabled={form.processing} className="rounded-lg bg-green-700 px-6 py-2 text-sm font-bold text-white hover:bg-green-800 disabled:opacity-60">{form.processing ? "Approving…" : "Approve & apply to record"}</button>
             </>)}
-        </footer>
+        </footer>)}
       </section>
     </div>);
 }

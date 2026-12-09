@@ -1,4 +1,5 @@
 import FeatureItem from '@/pages/Public/components/FeatureItem';
+import LandingFaqChat from '@/pages/Public/components/LandingFaqChat';
 import ProcessStep from '@/pages/Public/components/ProcessStep';
 import ServicesCarousel from '@/pages/Public/components/ServicesCarousel';
 import ServicesMenu from '@/pages/Public/components/ServicesMenu';
@@ -252,7 +253,7 @@ export default function App({ services = [], authModal = null, maskedEmail, rese
 
       {/* FOOTER */}
       <footer className={`mt-auto ${STRIPE_TOP_BORDER} bg-[#19043f] px-8 pt-12 pb-8 text-white`}>
-        <div className="mx-auto grid max-w-[1200px] grid-cols-[2fr_1fr_1.5fr_1.5fr] gap-8 max-[900px]:grid-cols-[1fr_1fr] max-[640px]:grid-cols-[1fr]">
+        <div className="mx-auto grid max-w-[1200px] grid-cols-[2fr_1fr_1.5fr] gap-8 max-[900px]:grid-cols-[1fr_1fr] max-[640px]:grid-cols-[1fr]">
           <div>
             <a href="/" className="mb-2 flex shrink-0 items-center gap-2 text-[1.15rem] text-white no-underline">
               <img loading="lazy" src={logoName} alt="PawControl" className="h-8 w-auto object-contain"/>
@@ -268,12 +269,6 @@ export default function App({ services = [], authModal = null, maskedEmail, rese
               <li><a href="#services" className={FOOTER_LINK}>Services</a></li>
               <li><a href="#how-it-works" className={FOOTER_LINK}>How it Works</a></li>
               <li><a href="#" className={FOOTER_LINK}>Contacts</a></li>
-            </ul>
-          </div>
-          <div>
-            <h4 className="mb-4 text-[1rem] font-bold">Services</h4>
-            <ul className="flex list-none flex-col gap-2">
-              {services.map((service) => (<li key={service.name}><a href="#services" onClick={() => showService(service.name)} className={FOOTER_LINK}>{service.name}</a></li>))}
             </ul>
           </div>
           <div>
@@ -310,6 +305,8 @@ export default function App({ services = [], authModal = null, maskedEmail, rese
         </div>
       </footer>
     </div>
+
+    <LandingFaqChat/>
 
     {authMode && <AuthModal mode={authMode} step={{ maskedEmail, resendAvailableIn, codeLength }} showFlash={showFlash} onModeChange={switchView} onClose={closeAuth}/>}
     </>);

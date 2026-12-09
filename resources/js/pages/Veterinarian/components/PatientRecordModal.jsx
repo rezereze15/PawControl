@@ -375,9 +375,6 @@ export default function PatientRecordModal({ patient, appointment, onClose, onSe
               </ol>)}
         </div>
 
-        <footer className="paw-pet-modal-footer">
-          <button type="button" onClick={onClose} className="min-h-11 rounded-lg border border-paw-blue px-6 text-sm font-semibold text-paw-blue hover:bg-paw-blue-soft">Close</button>
-        </footer>
       </section>
     </div>);
 }

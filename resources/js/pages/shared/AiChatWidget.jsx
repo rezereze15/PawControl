@@ -41,8 +41,9 @@ const ChatIcon = ({ className = "size-6" }) => (<svg className={className} viewB
 /**
  * A floating chat with Google Gemini: a button in the bottom-right corner that opens a
  * panel. The conversation stays while the user moves between pages of their dashboard.
- * Used by the clinic owner's "Ask AI" (Owner/components/AiChat) and the customers' FAQ
- * chat (Customer/components/FaqChat).
+ * Used by the clinic owner's "Ask AI" (Owner/components/AiChat), the customers' FAQ
+ * chat (Customer/components/FaqChat) and the landing page's FAQ chat
+ * (Public/components/LandingFaqChat).
  *
  * @param endpoint     POST URL; it answers {status: "ready", reply} or {status: "error", reason}
  * @param title        the panel's heading
@@ -152,14 +153,16 @@ export default function AiChatWidget({ endpoint, title, subtitle, launcher, gree
               </div>
             </div>)}
 
-          {messages.map((message) => (<div key={message.id} className={`max-w-[85%] whitespace-pre-line rounded-2xl px-3.5 py-2.5 text-sm ${message.role === "user" ? "self-end rounded-br-md bg-paw-blue text-white" : "self-start rounded-bl-md bg-[#f7f5fc] text-[#1a0a3c]"}`}>
+          {/* Each new bubble pops in from the corner its tail is on. */}
+          {messages.map((message) => (<div key={message.id} className={`max-w-[85%] animate-chat-bubble-in whitespace-pre-line rounded-2xl px-3.5 py-2.5 text-sm motion-reduce:animate-none ${message.role === "user" ? "origin-bottom-right self-end rounded-br-md bg-paw-blue text-white" : "origin-bottom-left self-start rounded-bl-md bg-[#f7f5fc] text-[#1a0a3c]"}`}>
               <span className="sr-only">{message.role === "user" ? "You: " : "AI: "}</span>
               {message.text}
             </div>))}
 
-          {sending && (<div className="flex items-center gap-1 self-start rounded-2xl rounded-bl-md bg-[#f7f5fc] px-4 py-3" role="status">
+          {/* "Typing" bubble while waiting for the answer: three dots in a wave. */}
+          {sending && (<div className="flex h-10 origin-bottom-left animate-chat-bubble-in items-center gap-1.5 self-start rounded-2xl rounded-bl-md bg-[#f7f5fc] px-4 motion-reduce:animate-none" role="status">
               <span className="sr-only">The AI is typing…</span>
-              {[0, 150, 300].map((delay) => (<span key={delay} className="size-1.5 animate-bounce rounded-full bg-paw-blue motion-reduce:animate-none" style={{ animationDelay: `${delay}ms` }}/>))}
+              {[0, 160, 320].map((delay) => (<span key={delay} aria-hidden="true" className="size-2 animate-chat-typing rounded-full bg-paw-blue motion-reduce:animate-chat-typing-fade" style={{ animationDelay: `${delay}ms` }}/>))}
             </div>)}
 
           {error && <p role="alert" className="rounded-xl bg-[#fff4e0] px-3 py-2 text-[13px] text-[#8a4b00]">{error}</p>}
