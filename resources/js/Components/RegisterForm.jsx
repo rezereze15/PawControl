@@ -1,5 +1,6 @@
 import { useForm } from "@inertiajs/react";
 import { useState } from "react";
+import AddressPicker from "@/Components/AddressPicker";
 import GoogleButton from "@/Components/GoogleButton";
 import LegalModal from "@/Components/LegalModal";
 import PasswordRequirements, { PASSWORD_POPUP_GROUP, PASSWORD_WEAK_MESSAGE, passwordIsStrong } from "@/Components/PasswordRequirements";
@@ -82,9 +83,10 @@ export default function RegisterForm({ onSwitchToLogin }) {
         <input type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder="you@example.com" required {...bind("email", "email")}/>
       </Field>
 
-      <Field id="address" label="Address" required error={form.errors.address}>
-        <input type="text" autoComplete="street-address" placeholder="House no., street, city" required {...bind("address", "address")}/>
-      </Field>
+      <AddressPicker idPrefix="register" value={form.data.address} error={form.errors.address} onChange={(address) => {
+          form.setData("address", address);
+          if (form.errors.address) form.clearErrors("address");
+      }}/>
 
       <div className={ui.grid2}>
         <Field id="password" label="Password" required error={form.errors.password}>

@@ -1,5 +1,6 @@
 import { router, useForm } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
+import AddressPicker from '@/Components/AddressPicker';
 import { Field, FloatingNote, PhonePrefix, SubmitButton, cleanPhoneDigits, phonePrefixPad, typingPhoneDigits, withPhonePrefix } from '@/Components/AuthUi';
 import LegalModal from '@/Components/LegalModal';
 import { cx, inputClass, ui } from '@/Components/authStyles';
@@ -118,9 +119,10 @@ export default function CompleteProfileModal({ email, firstName = '', middleName
             </Field>
           </div>
 
-          <Field id="profile-address" label="Address" required error={form.errors.address}>
-            <input type="text" autoComplete="street-address" placeholder="House no., street, city" required {...bind('address', 'profile-address')}/>
-          </Field>
+          <AddressPicker idPrefix="profile" value={form.data.address} error={form.errors.address} onChange={(address) => {
+              form.setData('address', address);
+              if (form.errors.address) form.clearErrors('address');
+          }}/>
 
           <div className={`${ui.field} relative`}>
             {form.errors.terms && <FloatingNote id="profile-terms-error">{form.errors.terms}</FloatingNote>}
