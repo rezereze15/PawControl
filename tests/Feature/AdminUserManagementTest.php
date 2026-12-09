@@ -112,13 +112,49 @@ class AdminUserManagementTest extends TestCase
             ->assertRedirect(route('dashboard.role', ['role' => 'clerk']));
     }
 
+    public function test_admin_cannot_assign_the_clinic_owner_role(): void
+    {
+        $admin = $this->makeUser('admin');
+        $user = $this->makeUser('customer');
+
+        $this->actingAs($admin)
+            ->put(route('admin.users.update', $user), $this->accountData([
+                'username' => $user->username,
+                'email' => $user->email,
+                'role' => 'owner',
+                'password' => '',
+                'password_confirmation' => '',
+            ]))
+            ->assertSessionHasErrors('role');
+
+        $this->assertSame('customer', $user->refresh()->role);
+    }
+
+    public function test_existing_clinic_owner_can_still_be_edited(): void
+    {
+        $admin = $this->makeUser('admin');
+        $owner = $this->makeUser('owner');
+
+        $this->actingAs($admin)
+            ->put(route('admin.users.update', $owner), $this->accountData([
+                'username' => $owner->username,
+                'email' => $owner->email,
+                'role' => 'owner',
+                'password' => '',
+                'password_confirmation' => '',
+            ]))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('owner', $owner->refresh()->role);
+    }
+
     public function test_changing_a_role_keeps_the_users_profile_photo(): void
     {
         $admin = $this->makeUser('admin');
         $user = $this->makeUser('customer', ['profile_photo_path' => '12/me.jpg']);
         $photoUrl = $user->profilePhotoUrl();
 
-        foreach (['clerk', 'veterinarian', 'owner', 'admin'] as $role) {
+        foreach (['clerk', 'veterinarian', 'admin'] as $role) {
             $this->actingAs($admin)
                 ->put(route('admin.users.update', $user), $this->accountData([
                     'username' => $user->username,

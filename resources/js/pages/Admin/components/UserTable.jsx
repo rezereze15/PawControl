@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import DataTable from "@/Components/DataTable";
 import StatusBadge from "@/Components/StatusBadge";
+import UserAvatar from "@/Components/UserAvatar";
 
 export const ROLE_BADGE = {
     admin: "bg-red-100 text-red-500 border border-red-300",
@@ -71,7 +72,7 @@ export default function UserTable({ users, roleLabels, currentUserId, onEdit, on
               <td className="px-6 py-4">
                 <div className="flex items-center gap-3">
                   <div className="h-9 w-9 flex-shrink-0 overflow-hidden rounded-full bg-gray-200">
-                    {u.photoUrl ? <img loading="lazy" src={u.photoUrl} alt="" className="h-full w-full object-cover"/> : <div className="flex h-full w-full items-center justify-center text-sm font-bold text-gray-500">{u.name?.[0] ?? "?"}</div>}
+                    <UserAvatar photoUrl={u.photoUrl} name={u.name}/>
                   </div>
                   <div className="min-w-0">
                     <p className="font-semibold text-[#1a0a3c]">{u.name}{isSelf && <span className="ml-1.5 text-[10px] font-bold uppercase text-violet-500">You</span>}</p>

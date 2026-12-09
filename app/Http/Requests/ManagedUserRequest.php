@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Role;
 use App\Models\User;
 use App\Support\RegistrationRules;
 use Illuminate\Foundation\Http\FormRequest;
@@ -37,11 +38,22 @@ class ManagedUserRequest extends FormRequest
             ...RegistrationRules::username($ignoreId),
             ...RegistrationRules::contact(),
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', Rule::unique('users', 'email')->ignore($ignoreId)],
-            'role' => ['required', 'string', Rule::exists('roles', 'roleName')],
+            // The Clinic Owner role can't be assigned here; an existing owner may keep it.
+            'role' => [
+                'required', 'string', Rule::exists('roles', 'roleName'),
+                $managed instanceof User && $managed->role === Role::OWNER
+                    ? 'filled'
+                    : Rule::notIn([Role::OWNER]),
+            ],
             'password' => $ignoreId
                 ? ['nullable', 'confirmed', Password::min(8)]
                 : ['required', 'confirmed', Password::min(8)],
         ];
+    }
+
+    public function messages(): array
+    {
+        return ['role.not_in' => 'The Clinic Owner role cannot be assigned from Manage Users.'];
     }
 
     public function attributes(): array

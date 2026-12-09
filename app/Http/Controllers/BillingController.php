@@ -64,7 +64,8 @@ class BillingController extends Controller
             $billing->update([
                 'discount' => $discount,
                 'notes' => $validated['notes'] ?? null,
-                'reference_number' => $validated['referenceNumber'] ?? null,
+                // Only online payments carry a reference number; cash never does.
+                'reference_number' => $validated['paymentMethod'] === 'online' ? ($validated['referenceNumber'] ?? null) : null,
                 'payment_method' => $validated['paymentMethod'],
                 // Collected at the desk: the online down payment is already credited.
                 'amount_paid' => Billing::amountDue($subtotal, $discount, (float) $billing->down_payment),

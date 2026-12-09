@@ -1,5 +1,6 @@
-import { useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useForm } from "@inertiajs/react";
+import ConfirmDialog from "../../Veterinarian/components/ConfirmDialog";
 
 const input = "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800 focus:border-paw-blue focus:outline-none focus:ring-1 focus:ring-paw-blue disabled:bg-gray-50 disabled:text-gray-500";
 
@@ -16,9 +17,12 @@ function Field({ id, label, required, error, children, className = "" }) {
 /**
  * Create (user = null) or edit a user account. When editing your own account,
  * the role can't be changed, so an admin can't lock themselves out.
+ * The Clinic Owner role can't be assigned here (only kept by an existing owner),
+ * and saving asks "Are you sure?" first.
  */
 export default function UserFormModal({ user, roles, isSelf, onClose }) {
     const editing = Boolean(user);
+    const [confirming, setConfirming] = useState(false);
     const form = useForm({
         first_name: user?.first_name ?? "",
         middle_name: user?.middle_name ?? "",
@@ -33,23 +37,32 @@ export default function UserFormModal({ user, roles, isSelf, onClose }) {
     });
 
     useEffect(() => {
-        const onKeyDown = (event) => event.key === "Escape" && !form.processing && onClose();
+        const onKeyDown = (event) => event.key === "Escape" && !form.processing && !confirming && onClose();
         window.addEventListener("keydown", onKeyDown);
         return () => window.removeEventListener("keydown", onKeyDown);
-    }, [form.processing, onClose]);
+    }, [form.processing, confirming, onClose]);
 
     function submit(event) {
         event.preventDefault();
-        const options = { preserveScroll: true, onSuccess: onClose };
+        setConfirming(true);
+    }
+
+    function save() {
+        const options = { preserveScroll: true, onSuccess: onClose, onFinish: () => setConfirming(false) };
         if (editing) form.put(`/admin/users/${user.id}`, options);
         else form.post("/admin/users", options);
     }
 
+    const closeConfirm = useCallback(() => setConfirming(false), []);
+
+    // Clinic Owner can't be assigned; it stays listed only for an account that already has it.
+    const roleOptions = roles.filter((role) => role.name !== "owner" || user?.role === "owner");
     const selectedRole = roles.find((role) => role.name === form.data.role);
+    const fullName = [form.data.first_name, form.data.last_name].filter(Boolean).join(" ").trim();
     const set = (field) => (event) => form.setData(field, event.target.value);
 
     return (<div className="paw-modal-backdrop" onMouseDown={(event) => {
-            if (event.target === event.currentTarget && !form.processing) onClose();
+            if (event.target === event.currentTarget && !form.processing && !confirming) onClose();
         }}>
       <form onSubmit={submit} role="dialog" aria-modal="true" aria-labelledby="user-form-title" className="paw-pet-modal paw-clerk-review-modal" noValidate>
         <header className="paw-pet-modal-header">
@@ -106,7 +119,7 @@ export default function UserFormModal({ user, roles, isSelf, onClose }) {
             <Field id="role" label="Role" required error={form.errors.role}>
               <select id="role" className={input} value={form.data.role} onChange={set("role")} disabled={isSelf} required>
                 <option value="" disabled>Select a role</option>
-                {roles.map((role) => <option key={role.name} value={role.name}>{role.label}</option>)}
+                {roleOptions.map((role) => <option key={role.name} value={role.name}>{role.label}</option>)}
               </select>
               {isSelf && <p className="mt-1 text-[11px] text-gray-400">You can't change your own role.</p>}
             </Field>
@@ -129,5 +142,13 @@ export default function UserFormModal({ user, roles, isSelf, onClose }) {
           </button>
         </footer>
       </form>
+
+      {confirming && (<ConfirmDialog title={editing ? "Save changes to this account?" : "Create this account?"} confirmLabel={editing ? "Yes, save changes" : "Yes, create account"} busyLabel="Saving…" busy={form.processing} onConfirm={save} onCancel={closeConfirm}>
+          <p>
+            {editing
+                ? <>Are you sure you want to update <strong>{fullName || user.name}</strong>'s account{selectedRole && <> as <strong>{selectedRole.label}</strong></>}?</>
+                : <>Are you sure you want to create an account for <strong>{fullName || "this user"}</strong>{selectedRole && <> as <strong>{selectedRole.label}</strong></>}?</>}
+          </p>
+        </ConfirmDialog>)}
     </div>);
 }

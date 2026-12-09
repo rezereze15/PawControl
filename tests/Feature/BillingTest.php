@@ -186,6 +186,36 @@ class BillingTest extends TestCase
         ];
     }
 
+    public function test_online_payment_requires_a_reference_number(): void
+    {
+        $billing = $this->bill();
+
+        $this->actingAs($this->user('clerk'))
+            ->post(route('billings.pay', $billing), $this->receipt($billing, [
+                'referenceNumber' => '',
+                'paymentMethod' => 'online',
+            ]))
+            ->assertSessionHasErrors('referenceNumber');
+
+        $this->assertNotSame(Billing::STATUS_PAID, $billing->refresh()->status);
+    }
+
+    public function test_cash_payment_does_not_keep_a_reference_number(): void
+    {
+        $billing = $this->bill();
+
+        $this->actingAs($this->user('clerk'))
+            ->post(route('billings.pay', $billing), $this->receipt($billing, [
+                'referenceNumber' => 'OR-3003',
+                'paymentMethod' => 'cash',
+            ]))
+            ->assertSessionHasNoErrors();
+
+        $billing->refresh();
+        $this->assertSame('cash', $billing->payment_method);
+        $this->assertNull($billing->reference_number);
+    }
+
     public function test_clerk_marks_a_bill_as_paid_with_the_receipt_as_shown(): void
     {
         $billing = $this->bill();
@@ -203,6 +233,7 @@ class BillingTest extends TestCase
                 'discount' => 50,
                 'notes' => 'Senior discount',
                 'referenceNumber' => 'OR-1001',
+                'paymentMethod' => 'online',
             ]))
             ->assertSessionHasNoErrors()
             ->assertSessionHas('success');
@@ -211,7 +242,7 @@ class BillingTest extends TestCase
         $this->assertSame(Billing::STATUS_PAID, $billing->status);
         $this->assertSame('200.00', $billing->down_payment); // paid online at booking
         $this->assertSame('850.00', $billing->amount_paid); // 2 x 400 + 150 + 2 x 75 - 50 discount - 200 down payment
-        $this->assertSame('cash', $billing->payment_method);
+        $this->assertSame('online', $billing->payment_method);
         $this->assertSame('50.00', $billing->discount);
         $this->assertSame('OR-1001', $billing->reference_number);
         $this->assertSame('Senior discount', $billing->notes);
@@ -273,7 +304,7 @@ class BillingTest extends TestCase
         $billing = $this->bill();
 
         $this->actingAs($this->user('clerk'))
-            ->post(route('billings.pay', $billing), $this->receipt($billing, ['referenceNumber' => 'OR-2002']))
+            ->post(route('billings.pay', $billing), $this->receipt($billing, ['referenceNumber' => 'OR-2002', 'paymentMethod' => 'online']))
             ->assertSessionHas('success', fn (string $message) => str_contains($message, 'Receipt emailed to'));
 
         $owner = $billing->medicalRecord->appointment->user;

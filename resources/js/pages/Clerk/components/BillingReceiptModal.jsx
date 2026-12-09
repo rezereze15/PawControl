@@ -103,13 +103,20 @@ export default function BillingReceiptModal({ bill, onClose, readOnly = false })
     };
     const isBlank = (line) => lineAmount(line) === 0 && !String(line.description ?? '').trim();
 
+    // What still blocks "Mark as Paid", or null when it can be clicked.
+    const paymentHint = !draft.paymentMethod
+        ? 'Choose “Paid via” first.'
+        : draft.paymentMethod === 'online' && !String(draft.referenceNumber ?? '').trim()
+            ? 'Enter the reference number for an online payment.'
+            : null;
+
     const markPaid = () => {
         router.post(`/billings/${bill.id}/pay`, {
             items: draft.items.map(({ id, description, qty, unitPrice }) => ({ id, description, qty: Number(qty) || 0, unitPrice: Number(unitPrice) || 0 })),
             others: others.map(({ description, qty, unitPrice }) => ({ description: description ?? '', qty: Number(qty) || 0, unitPrice: Number(unitPrice) || 0 })),
             discount: Number(draft.discount) || 0,
             notes: draft.notes ?? '',
-            referenceNumber: draft.referenceNumber ?? '',
+            referenceNumber: draft.paymentMethod === 'online' ? (draft.referenceNumber ?? '') : '',
             paymentMethod: draft.paymentMethod ?? '',
         }, {
             preserveScroll: true,
@@ -315,7 +322,11 @@ export default function BillingReceiptModal({ bill, onClose, readOnly = false })
                   {Object.entries(PAYMENT_METHODS).map(([value, label]) => <option key={value} value={value} className="text-[#1a0a3c]">{label}</option>)}
                 </select>
                 </div>
-                <input type="text" value={shown.referenceNumber ?? ''} onChange={(event) => update({ referenceNumber: event.target.value })} placeholder="Enter receipt reference number" aria-label="Receipt reference number" className="w-full max-w-sm rounded-xl border border-gray-300 px-3 py-2.5 text-sm focus:border-paw-blue focus:outline-none"/>
+                {/* Only online payments have a reference number. */}
+                {shown.paymentMethod === 'online' && (<div className="flex w-full max-w-sm flex-col gap-1">
+                    <label htmlFor="billing-reference-number" className="text-xs font-semibold text-gray-500">Reference No. <span className="text-red-500">*</span></label>
+                    <input id="billing-reference-number" type="text" required aria-required="true" maxLength={100} value={shown.referenceNumber ?? ''} onChange={(event) => update({ referenceNumber: event.target.value })} placeholder="Enter receipt reference number" className="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm focus:border-paw-blue focus:outline-none"/>
+                  </div>)}
               </div>)}
             {error && <p className="-mt-3 text-sm text-red-600" role="alert">{error}</p>}
             <div className="flex items-center justify-between gap-3">
@@ -323,10 +334,10 @@ export default function BillingReceiptModal({ bill, onClose, readOnly = false })
                   <button type="button" onClick={() => {
                     setError(null);
                     setConfirming(true);
-                }} disabled={paying || !draft.paymentMethod} aria-describedby={draft.paymentMethod ? undefined : 'billing-payment-hint'} className="rounded-lg bg-paw-blue px-6 py-2 text-sm font-semibold text-white transition hover:bg-paw-blue-dark focus:outline-none focus:ring-2 focus:ring-violet-300 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-paw-blue">
+                }} disabled={paying || Boolean(paymentHint)} aria-describedby={paymentHint ? 'billing-payment-hint' : undefined} className="rounded-lg bg-paw-blue px-6 py-2 text-sm font-semibold text-white transition hover:bg-paw-blue-dark focus:outline-none focus:ring-2 focus:ring-violet-300 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-paw-blue">
                     {paying ? 'Saving…' : 'Mark as Paid'}
                   </button>
-                  {!draft.paymentMethod && <span id="billing-payment-hint" className="text-xs text-gray-500">Choose “Paid via” first.</span>}
+                  {paymentHint && <span id="billing-payment-hint" className="text-xs text-gray-500">{paymentHint}</span>}
                 </div>)}
               <p className="ml-auto text-sm text-gray-500">Page 1 of 1</p>
             </div>

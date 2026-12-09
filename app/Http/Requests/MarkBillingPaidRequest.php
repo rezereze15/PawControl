@@ -33,7 +33,8 @@ class MarkBillingPaidRequest extends FormRequest
             'others.*.unitPrice' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
             'discount' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
             'notes' => ['nullable', 'string', 'max:2000'],
-            'referenceNumber' => ['nullable', 'string', 'max:100'],
+            // Required for online payments; ignored for cash.
+            'referenceNumber' => ['nullable', 'required_if:paymentMethod,online', 'string', 'max:100'],
             'paymentMethod' => ['required', 'string', Rule::in(array_keys(Billing::PAYMENT_METHODS))],
         ];
     }
@@ -50,6 +51,7 @@ class MarkBillingPaidRequest extends FormRequest
             'discount.min' => 'The discount cannot be negative.',
             'paymentMethod.required' => 'Choose whether the bill was paid by cash or online.',
             'paymentMethod.in' => 'Choose whether the bill was paid by cash or online.',
+            'referenceNumber.required_if' => 'Enter the reference number for an online payment.',
         ];
     }
 }
